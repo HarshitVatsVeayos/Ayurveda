@@ -1,5 +1,10 @@
 // Firebase callable entry points. The Admin SDK bypasses client Firestore rules, so each
 // operation checks its caller before accessing private records.
+import {
+  CONSENT_NOTICES,
+  CONSENT_PURPOSES,
+  consentTransitions,
+} from "../../shared/consent";
 import { menuMatches, menuView } from "../../shared/menu";
 import { validDay } from "../../shared/followup";
 import {
@@ -13,7 +18,7 @@ import { library } from "../../shared/library";
 import { gunzipSync } from "node:zlib";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import {
   onCall,
   HttpsError,
@@ -60,7 +65,7 @@ const profileSchema = z.object({
     .string()
     .max(128)
     .regex(/^[\w-]*$/),
-  consent: z.literal(true),
+  consent: z.boolean(),
   medGemmaConsent: z.boolean(),
   bedrockConsent: z.boolean().default(false),
 });
@@ -125,13 +130,68 @@ async function profile(id: string) {
   return p;
 }
 // Merge the validated fields to preserve nested data owned by other operations.
+// Record each consent grant or withdrawal atomically in an append-only subcollection.
 export const saveProfile = onCall(options, async (r) => {
   const id = uid(r);
   await limit(id, "write", 20);
   const p = parse(profileSchema, r.data);
-  await db
-    .doc(`users/${id}`)
-    .set({ profile: p, updatedAt: new Date().toISOString() }, { merge: true });
+  const ref = db.doc(`users/${id}`);
+  await db.runTransaction(async (tx) => {
+    const prev = (await tx.get(ref)).data()?.profile;
+    if (!prev && !p.consent)
+      throw new HttpsError(
+        "failed-precondition",
+        "Save your profile and consent first.",
+      );
+    const transitions = consentTransitions(prev, p);
+    tx.set(
+      ref,
+      { profile: p, updatedAt: new Date().toISOString() },
+      { merge: true },
+    );
+    for (const { purpose, action } of transitions) {
+      tx.create(ref.collection("consents").doc(), {
+        purpose,
+        action,
+        noticeVersion: CONSENT_NOTICES[purpose].version,
+        recordedAt: FieldValue.serverTimestamp(),
+      });
+    }
+  });
+  return { ok: true };
+});
+// One-click withdrawal for storage, sharing, or AI consent.
+export const withdrawConsent = onCall(options, async (r) => {
+  const id = uid(r);
+  await limit(id, "write", 20);
+  const { purpose } = parse(
+    z.object({ purpose: z.enum(CONSENT_PURPOSES) }).strict(),
+    r.data,
+  );
+  const ref = db.doc(`users/${id}`);
+  await db.runTransaction(async (tx) => {
+    const prev = (await tx.get(ref)).data()?.profile;
+    if (!prev)
+      throw new HttpsError("failed-precondition", "Save your profile first.");
+    const patch: Record<string, unknown> = {};
+    if (purpose === "storage" && prev.consent === true)
+      patch["profile.consent"] = false;
+    else if (purpose === "practitioner_sharing" && prev.practitionerId)
+      patch["profile.practitionerId"] = "";
+    else if (purpose === "medgemma" && prev.medGemmaConsent === true)
+      patch["profile.medGemmaConsent"] = false;
+    else if (purpose === "bedrock" && prev.bedrockConsent === true)
+      patch["profile.bedrockConsent"] = false;
+    else return;
+    patch.updatedAt = new Date().toISOString();
+    tx.update(ref, patch);
+    tx.create(ref.collection("consents").doc(), {
+      purpose,
+      action: "withdrawn",
+      noticeVersion: CONSENT_NOTICES[purpose].version,
+      recordedAt: FieldValue.serverTimestamp(),
+    });
+  });
   return { ok: true };
 });
 // A meal edit must never re-enable sharing, overwrite allergies or
@@ -382,17 +442,19 @@ export const listPatients = onCall(options, async (r) => {
     .limit(100)
     .get();
   return Promise.all(
-    users.docs.map(async (d) => ({
-      uid: d.id,
-      profile: d.data().profile,
-      assessments: (
-        await d.ref
-          .collection("assessments")
-          .orderBy("createdAt", "desc")
-          .limit(10)
-          .get()
-      ).docs.map((a) => a.data()),
-    })),
+    users.docs
+      .filter((d) => d.data().profile?.consent === true)
+      .map(async (d) => ({
+        uid: d.id,
+        profile: d.data().profile,
+        assessments: (
+          await d.ref
+            .collection("assessments")
+            .orderBy("createdAt", "desc")
+            .limit(10)
+            .get()
+        ).docs.map((a) => a.data()),
+      })),
   );
 });
 // Recheck patient sharing inside the transaction so revocation conflicts with concurrent review.
@@ -429,7 +491,10 @@ export const reviewAssessment = onCall(options, async (r) => {
   await db.runTransaction(async (tx) => {
     const patient = await tx.get(db.doc(`users/${data.patientId}`));
     const assessment = await tx.get(ref);
-    if (patient.data()?.profile?.practitionerId !== uid(r))
+    if (
+      patient.data()?.profile?.practitionerId !== uid(r) ||
+      patient.data()?.profile?.consent !== true
+    )
       throw new HttpsError(
         "permission-denied",
         "Patient has not shared access.",
@@ -500,11 +565,21 @@ export const exportData = onCall(options, async (r) => {
   const result: Record<string, unknown> = {
     profile: (await ref.get()).data()?.profile || null,
   };
-  for (const name of ["assessments", "checkins", "audit", "state"])
-    result[name] = (await ref.collection(name).get()).docs.map((d) => ({
-      id: d.id,
-      ...d.data(),
-    }));
+  for (const name of ["assessments", "checkins", "audit", "state", "consents"])
+    result[name] = (await ref.collection(name).get()).docs.map((d) => {
+      const data = d.data();
+      if (
+        name === "consents" &&
+        data.recordedAt &&
+        typeof data.recordedAt.toDate === "function"
+      )
+        return {
+          id: d.id,
+          ...data,
+          recordedAt: data.recordedAt.toDate().toISOString(),
+        };
+      return { id: d.id, ...data };
+    });
   return result;
 });
 // Require a recent sign-in for permanent deletion. Nested documents need recursive

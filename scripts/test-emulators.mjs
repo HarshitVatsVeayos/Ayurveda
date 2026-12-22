@@ -11,8 +11,10 @@ import {
 import {
   getFirestore,
   connectFirestoreEmulator,
+  collection,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   terminate,
 } from "firebase/firestore";
@@ -302,6 +304,44 @@ try {
     data.assessments[0].review.correctedLabel,
     review.correctedLabel,
   );
+  assert.ok(Array.isArray(data.consents) && data.consents.length >= 2);
+  // Owner can read consents directly, but cannot create or edit them.
+  const consentDocs = await getDocs(collection(owner.db, path + "/consents"));
+  assert.equal(consentDocs.size, data.consents.length);
+  await assert.rejects(
+    setDoc(doc(owner.db, path + "/consents/forged"), {
+      purpose: "storage",
+      action: "granted",
+    }),
+    { code: "permission-denied" },
+  );
+  // Re-link practitioner, withdraw storage consent, verify immediate practitioner & AI block, while export still succeeds.
+  await owner.call("saveProfile", {
+    ...profile,
+    practitionerId: reviewer.user.uid,
+    medGemmaConsent: true,
+  });
+  assert.equal((await reviewer.call("listPatients")).length, 1);
+  await owner.call("withdrawConsent", { purpose: "storage" });
+  assert.equal((await reviewer.call("listPatients")).length, 0);
+  await assert.rejects(reviewer.call("reviewAssessment", review), {
+    code: "functions/permission-denied",
+  });
+  await assert.rejects(
+    owner.call("askAssistant", { message: "sleep", book: 0 }),
+    { code: "functions/failed-precondition" },
+  );
+  const exportedAfterWithdraw = await owner.call("exportData");
+  assert.equal(exportedAfterWithdraw.profile.consent, false);
+  assert.ok(
+    exportedAfterWithdraw.consents.some(
+      (c) =>
+        c.purpose === "storage" &&
+        c.action === "withdrawn" &&
+        typeof c.recordedAt === "string" &&
+        c.noticeVersion === "dpdpa-storage-v1",
+    ),
+  );
   const item = {
     id: "qa",
     title: "QA reference",
@@ -352,6 +392,263 @@ try {
   const removedStaff = await adminAuth(privileged).getUser(clinicStaff.user.uid);
   assert.equal(removedStaff.customClaims.practitioner, false);
   console.log("Clinic creation, member claims, overview and plan gate passed");
+
+  // Two-clinic scenario: Clinic A and Clinic B isolation, self-escalation prevention,
+  // unpaid/expired clinic blocks, tampered payment rejection, and withdrawn consent.
+  const adminA = await client("admina"),
+    pracA = await client("praca"),
+    patientA = await client("patienta"),
+    adminB = await client("adminb"),
+    pracB = await client("pracb"),
+    patientB = await client("patientb");
+
+  // Ordinary users cannot self-escalate to admin or practitioner, nor forge clinic docs.
+  await assert.rejects(
+    patientA.call("manageClinicMember", {
+      action: "add",
+      uid: pracA.user.uid,
+    }),
+    { code: "functions/permission-denied" },
+  );
+  await assert.rejects(patientA.call("createClinicOrder"), {
+    code: "functions/permission-denied",
+  });
+  await assert.rejects(patientA.call("listPatients"), {
+    code: "functions/permission-denied",
+  });
+  await assert.rejects(
+    patientA.call("manageKnowledge", {
+      id: "forged",
+      title: "Forged",
+      url: "https://example.test/",
+      text: "Forged reference must be rejected.",
+      approved: true,
+    }),
+    { code: "functions/permission-denied" },
+  );
+  await assert.rejects(
+    setDoc(doc(patientA.db, "members/" + patientA.user.uid), {
+      clinicId: "fake",
+      role: "clinic_admin",
+    }),
+    { code: "permission-denied" },
+  );
+
+  const clinicA = await adminA.call("createClinic", { name: "Clinic A" });
+  const clinicB = await adminB.call("createClinic", { name: "Clinic B" });
+  await adminA.call("manageClinicMember", {
+    action: "add",
+    uid: pracA.user.uid,
+  });
+  await adminB.call("manageClinicMember", {
+    action: "add",
+    uid: pracB.user.uid,
+  });
+  await Promise.all([
+    adminA.user.getIdToken(true),
+    pracA.user.getIdToken(true),
+    adminB.user.getIdToken(true),
+    pracB.user.getIdToken(true),
+  ]);
+  // A practitioner cannot promote themselves to clinic_admin or touch another clinic's members.
+  await assert.rejects(
+    pracB.call("manageClinicMember", {
+      action: "add",
+      uid: patientB.user.uid,
+    }),
+    { code: "functions/permission-denied" },
+  );
+  await assert.rejects(
+    adminA.call("manageClinicMember", {
+      action: "remove",
+      uid: pracB.user.uid,
+    }),
+    { code: "functions/not-found" },
+  );
+
+  await patientA.call("saveProfile", {
+    ...emptyProfile,
+    name: "Patient A",
+    age: 31,
+    consent: true,
+    medGemmaConsent: true,
+    practitionerId: pracA.user.uid,
+  });
+  await patientB.call("saveProfile", {
+    ...emptyProfile,
+    name: "Patient B",
+    age: 34,
+    consent: true,
+    medGemmaConsent: true,
+    practitionerId: pracB.user.uid,
+  });
+  const assessA = await patientA.call("submitAssessment", answers);
+  const assessB = await patientB.call("submitAssessment", answers);
+
+  // Unpaid clinic is blocked for practitioners and linked patients.
+  await assert.rejects(pracA.call("listPatients"), {
+    code: "functions/failed-precondition",
+  });
+  await assert.rejects(
+    pracA.call("reviewAssessment", {
+      patientId: patientA.user.uid,
+      assessmentId: assessA.id,
+      note: "Unpaid",
+      status: "Reviewed",
+    }),
+    { code: "functions/failed-precondition" },
+  );
+  await assert.rejects(
+    patientA.call("askAssistant", { message: "sleep", book: 0 }),
+    { code: "functions/failed-precondition" },
+  );
+
+  // Tampered payment signature (callable & webhook) must not activate the clinic plan.
+  await backend.doc("payments/order_tamperA").set({
+    clinicId: clinicA.clinicId,
+    amountPaise: 599900,
+    currency: "INR",
+    status: "created",
+    paymentId: null,
+    createdAt: new Date().toISOString(),
+  });
+  await assert.rejects(
+    adminA.call("verifyClinicPayment", {
+      orderId: "order_tamperA",
+      paymentId: "pay_tamperA",
+      signature: "ab".repeat(32),
+    }),
+    (e) =>
+      e.code === "functions/permission-denied" ||
+      e.code === "functions/failed-precondition",
+  );
+  await assert.rejects(
+    adminB.call("verifyClinicPayment", {
+      orderId: "order_tamperA",
+      paymentId: "pay_tamperA",
+      signature: "ab".repeat(32),
+    }),
+    { code: "functions/permission-denied" },
+  );
+  const webhookRes = await fetch(
+    "http://127.0.0.1:15001/demo-veayos-test/asia-south1/razorpayWebhook",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-razorpay-signature": "cd".repeat(32),
+      },
+      body: JSON.stringify({
+        event: "payment.captured",
+        payload: {
+          payment: {
+            entity: {
+              id: "pay_tamperA",
+              order_id: "order_tamperA",
+              amount: 599900,
+              currency: "INR",
+            },
+          },
+        },
+      }),
+    },
+  );
+  assert.ok(webhookRes.status === 401 || webhookRes.status === 500);
+  assert.equal(
+    (await backend.doc("clinics/" + clinicA.clinicId).get()).data().planStatus,
+    "inactive",
+  );
+  assert.equal(
+    (await backend.doc("payments/order_tamperA").get()).data().status,
+    "created",
+  );
+
+  // Expired clinic plan is blocked too.
+  await backend.doc("clinics/" + clinicA.clinicId).update({
+    planStatus: "active",
+    validUntil: new Date(Date.now() - 86400000).toISOString(),
+  });
+  await assert.rejects(pracA.call("listPatients"), {
+    code: "functions/failed-precondition",
+  });
+  await assert.rejects(
+    pracA.call("reviewAssessment", {
+      patientId: patientA.user.uid,
+      assessmentId: assessA.id,
+      note: "Expired",
+      status: "Reviewed",
+    }),
+    { code: "functions/failed-precondition" },
+  );
+  await assert.rejects(
+    patientA.call("askAssistant", { message: "sleep", book: 0 }),
+    { code: "functions/failed-precondition" },
+  );
+
+  // Activate both clinics and verify strict cross-clinic patient isolation.
+  const futureExpiry = new Date(Date.now() + 365 * 86400000).toISOString();
+  await backend.doc("clinics/" + clinicA.clinicId).update({
+    planStatus: "active",
+    validUntil: futureExpiry,
+  });
+  await backend.doc("clinics/" + clinicB.clinicId).update({
+    planStatus: "active",
+    validUntil: futureExpiry,
+  });
+  const listA = await pracA.call("listPatients");
+  const listB = await pracB.call("listPatients");
+  assert.deepEqual(
+    listA.map((p) => p.uid),
+    [patientA.user.uid],
+  );
+  assert.deepEqual(
+    listB.map((p) => p.uid),
+    [patientB.user.uid],
+  );
+  await assert.rejects(
+    pracA.call("reviewAssessment", {
+      patientId: patientB.user.uid,
+      assessmentId: assessB.id,
+      note: "Cross-clinic attempt",
+      status: "Reviewed",
+    }),
+    { code: "functions/permission-denied" },
+  );
+  await assert.rejects(
+    pracB.call("reviewAssessment", {
+      patientId: patientA.user.uid,
+      assessmentId: assessA.id,
+      note: "Cross-clinic attempt",
+      status: "Reviewed",
+    }),
+    { code: "functions/permission-denied" },
+  );
+  await pracA.call("reviewAssessment", {
+    patientId: patientA.user.uid,
+    assessmentId: assessA.id,
+    note: "Clinic A review",
+    status: "Reviewed",
+  });
+
+  // Withdrawn storage consent immediately blocks Clinic A practitioner access.
+  await patientA.call("withdrawConsent", { purpose: "storage" });
+  assert.deepEqual(await pracA.call("listPatients"), []);
+  await assert.rejects(
+    pracA.call("reviewAssessment", {
+      patientId: patientA.user.uid,
+      assessmentId: assessA.id,
+      note: "After withdrawal",
+      status: "Reviewed",
+    }),
+    { code: "functions/permission-denied" },
+  );
+  await assert.rejects(
+    patientA.call("askAssistant", { message: "sleep", book: 0 }),
+    { code: "functions/failed-precondition" },
+  );
+  console.log(
+    "Two-clinic isolation, role lock, unpaid/expired blocks, tampered payment and consent withdrawal passed",
+  );
 
   await owner.call("deleteAccount");
   await assert.rejects(adminAuth(privileged).getUser(id), {

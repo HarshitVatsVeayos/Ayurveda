@@ -2,6 +2,12 @@
 // Practitioner review and knowledge publishing require authenticated cloud services.
 import Evaluation from "./Evaluation";
 import ClinicBilling from "./ClinicBilling";
+import {
+  CONSENT_NOTICES,
+  consentTransitions,
+  type ConsentEvent,
+  type ConsentPurpose,
+} from "../shared/consent";
 import { followupCalendar } from "../shared/followup";
 import {
   resumeStep,
@@ -324,7 +330,8 @@ export default function App() {
     [roles, setRoles] = useState<string[]>([]);
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [assessments, setAssessments] = useState<Assessment[]>([]),
-    [checkins, setCheckins] = useState<CheckIn[]>([]);
+    [checkins, setCheckins] = useState<CheckIn[]>([]),
+    [consents, setConsents] = useState<ConsentEvent[]>([]);
   const [answers, setAnswers] = useState<Answers>({}),
     [step, setStep] = useState(0),
     [notice, setNotice] = useState(""),
@@ -403,6 +410,7 @@ export default function App() {
       setProfile(emptyProfile);
       setAssessments([]);
       setCheckins([]);
+      setConsents([]);
       setAnswers({});
       setMessages([]);
       setRoles([]);
@@ -456,6 +464,31 @@ export default function App() {
           fail,
         ),
         onSnapshot(
+          query(
+            collection(db, "users", uid, "consents"),
+            orderBy("recordedAt", "desc"),
+          ),
+          (s) =>
+            setConsents(
+              s.docs.map((d) => {
+                const data = d.data();
+                const recordedAt =
+                  data.recordedAt &&
+                  typeof data.recordedAt.toDate === "function"
+                    ? data.recordedAt.toDate().toISOString()
+                    : String(data.recordedAt || "");
+                return {
+                  id: d.id,
+                  purpose: data.purpose,
+                  action: data.action,
+                  noticeVersion: String(data.noticeVersion || ""),
+                  recordedAt,
+                } as ConsentEvent;
+              }),
+            ),
+          fail,
+        ),
+        onSnapshot(
           doc(db, "users", uid, "state", "draft"),
           (s) => {
             const saved: Answers = s.data()?.answers || {};
@@ -483,6 +516,7 @@ export default function App() {
         if (!active) return;
         setProfile(data.profile);
         setCheckins(data.checkins);
+        setConsents(data.consents ?? []);
         setAssessments(data.assessments);
         setAnswers(data.answers);
         setStep(resumeStep(data.answers));
@@ -1690,11 +1724,26 @@ export default function App() {
                         if (auth?.currentUser?.uid !== user?.uid) return;
                         setProfile((current) => ({ ...current, ...fields }));
                       } else {
-                        const saved = await records((r) => ({
-                          ...r,
-                          profile: { ...r.profile, ...fields },
-                        }));
+                        const saved = await records((r) => {
+                          const nextProfile = { ...r.profile, ...fields };
+                          const added: ConsentEvent[] = consentTransitions(
+                            r.profile,
+                            nextProfile,
+                          ).map(({ purpose, action }) => ({
+                            id: crypto.randomUUID(),
+                            purpose,
+                            action,
+                            noticeVersion: CONSENT_NOTICES[purpose].version,
+                            recordedAt: new Date().toISOString(),
+                          }));
+                          return {
+                            ...r,
+                            profile: nextProfile,
+                            consents: [...added, ...(r.consents ?? [])],
+                          };
+                        });
                         setProfile(saved.profile);
+                        setConsents(saved.consents ?? []);
                       }
                       if (resume) go(resume);
                       else go("Overview");
@@ -1727,7 +1776,9 @@ export default function App() {
                         min="18"
                         max="120"
                         required
-                        defaultValue={profile.consent ? profile.age : ""}
+                        defaultValue={
+                          profile.consent || profile.name ? profile.age : ""
+                        }
                       />
                     </label>
                     <label className="field">
@@ -1869,6 +1920,138 @@ export default function App() {
                   </div>
                 </section>
                 <section className="card spaced">
+                  <h3>Consent and privacy</h3>
+                  <p>
+                    Withdraw any consent with one click. Withdrawing storage
+                    consent stops assessment writes, practitioner sharing, and
+                    AI use while keeping export and deletion available.
+                  </p>
+                  <div className="clinic-members">
+                    <div className="clinic-row">
+                      <div>
+                        <strong>Storage</strong>
+                        <span className="tag">
+                          {profile.consent ? "ACTIVE" : "WITHDRAWN"}
+                        </span>
+                      </div>
+                      {profile.consent && (
+                        <button
+                          type="button"
+                          className="danger-button"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(async () => {
+                              if (configured) {
+                                await call("withdrawConsent", {
+                                  purpose: "storage" satisfies ConsentPurpose,
+                                });
+                              } else {
+                                const saved = await records((r) => ({
+                                  ...r,
+                                  profile: { ...r.profile, consent: false },
+                                  consents: [
+                                    {
+                                      id: crypto.randomUUID(),
+                                      purpose: "storage",
+                                      action: "withdrawn",
+                                      noticeVersion:
+                                        CONSENT_NOTICES.storage.version,
+                                      recordedAt: new Date().toISOString(),
+                                    },
+                                    ...(r.consents ?? []),
+                                  ],
+                                }));
+                                setProfile(saved.profile);
+                                setConsents(saved.consents ?? []);
+                              }
+                              setNotice("Storage consent withdrawn.");
+                            })
+                          }
+                        >
+                          Withdraw storage consent
+                        </button>
+                      )}
+                    </div>
+                    {configured && (
+                      <div className="clinic-row">
+                        <div>
+                          <strong>Practitioner sharing</strong>
+                          <span className="tag">
+                            {profile.practitionerId ? "ACTIVE" : "WITHDRAWN"}
+                          </span>
+                        </div>
+                        {profile.practitionerId && (
+                          <button
+                            type="button"
+                            className="danger-button"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                await call("withdrawConsent", {
+                                  purpose:
+                                    "practitioner_sharing" satisfies ConsentPurpose,
+                                });
+                                setNotice("Practitioner sharing withdrawn.");
+                              })
+                            }
+                          >
+                            Withdraw sharing
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {assistantAvailable && (
+                      <div className="clinic-row">
+                        <div>
+                          <strong>{provider} AI</strong>
+                          <span className="tag">
+                            {profile[consentField] ? "ACTIVE" : "WITHDRAWN"}
+                          </span>
+                        </div>
+                        {profile[consentField] && (
+                          <button
+                            type="button"
+                            className="danger-button"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                await call("withdrawConsent", {
+                                  purpose: (localWorkspace
+                                    ? "medgemma"
+                                    : "bedrock") satisfies ConsentPurpose,
+                                });
+                                setUseAssistant(false);
+                                setNotice(provider + " consent withdrawn.");
+                              })
+                            }
+                          >
+                            Withdraw AI consent
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {!!consents.length && (
+                    <details className="spaced">
+                      <summary>Consent history ({consents.length})</summary>
+                      <div className="consent-log">
+                        {consents.slice(0, 20).map((c) => (
+                          <div key={c.id}>
+                            <b>
+                              {CONSENT_NOTICES[c.purpose]?.label || c.purpose} ·{" "}
+                              {c.action}
+                            </b>
+                            <small>
+                              {c.noticeVersion}
+                              {c.recordedAt ? " · " + date(c.recordedAt) : ""}
+                            </small>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                </section>
+                <section className="card spaced">
                   <h3>Your data, your choice</h3>
                   <p>
                     Download your records as a JSON file or permanently remove
@@ -1884,7 +2067,13 @@ export default function App() {
                           downloadJSON(
                             configured
                               ? await call("exportData")
-                              : { profile, assessments, checkins, answers },
+                              : {
+                                  profile,
+                                  assessments,
+                                  checkins,
+                                  answers,
+                                  consents,
+                                },
                           ),
                         )
                       }
@@ -1912,6 +2101,7 @@ export default function App() {
                           setProfile(emptyProfile);
                           setAssessments([]);
                           setCheckins([]);
+                          setConsents([]);
                           setAnswers({});
                           setMessages([]);
                           setStep(0);

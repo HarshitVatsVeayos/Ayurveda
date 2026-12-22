@@ -21,6 +21,7 @@ for (const name of [
   "createClinicOrder",
   "verifyClinicPayment",
   "manageClinicMember",
+  "withdrawConsent",
 ]) {
   test(`${name} rejects unauthenticated requests before data access`, async () => {
     await assert.rejects(

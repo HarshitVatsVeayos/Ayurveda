@@ -1826,3 +1826,20 @@ select {
   width: auto;
   flex-shrink: 0;
 }
+.consent-log {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.consent-log > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f6f8f6;
+  font-size: 0.85rem;
+}
+.consent-log small {
+  color: var(--muted);
+}

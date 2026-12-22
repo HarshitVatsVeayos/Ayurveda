@@ -5,6 +5,11 @@ service cloud.firestore {
   match /users/{uid} {
    allow read: if request.auth != null && request.auth.uid == uid;
    allow write: if false;
+   // Append-only consent records: owners may read, never write or edit.
+   match /consents/{eventId} {
+    allow read: if request.auth != null && request.auth.uid == uid;
+    allow write: if false;
+   }
    // Nested assessments and drafts use the same owner check. Practitioner access goes
    // through role-checked callable functions.
    match /{document=**} {

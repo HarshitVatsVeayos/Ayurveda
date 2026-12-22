@@ -1,3 +1,4 @@
+import type { ConsentEvent } from "../shared/consent";
 import {
   emptyProfile,
   type Profile,
@@ -11,12 +12,14 @@ export type Records = {
   assessments: Assessment[];
   checkins: CheckIn[];
   answers: Answers;
+  consents?: ConsentEvent[];
 };
 export const initial: Records = {
   profile: emptyProfile,
   assessments: [],
   checkins: [],
   answers: {},
+  consents: [],
 };
 // Device-only records remain scoped to the current browser and origin.
 const store = "personal";
@@ -67,7 +70,7 @@ export async function records(change?: (previous: Records) => Records | null) {
         result = initial;
         return;
       }
-      if (!next.profile.consent) {
+      if (!next.profile.consent && !result.profile.consent) {
         tx.abort();
         return;
       }
