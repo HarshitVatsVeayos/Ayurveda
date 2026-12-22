@@ -1,0 +1,90 @@
+{
+  "commit": "8aeed5a1343d0e48b64eb32af8c00e8c6eb29359",
+  "books": [
+    {
+      "title": "Carakasaṃhitā",
+      "chapters": 81,
+      "passages": 1465
+    },
+    {
+      "title": "Suśrutasaṃhitā",
+      "chapters": 186,
+      "passages": 2730
+    },
+    {
+      "title": "Aṣṭāṅgahṛdayasaṃhitā",
+      "chapters": 119,
+      "passages": 2536
+    },
+    {
+      "title": "Aṣṭāṅganighaṇṭu",
+      "chapters": 1,
+      "passages": 136
+    },
+    {
+      "title": "Bhāvaprakāśa",
+      "chapters": 5,
+      "passages": 308
+    },
+    {
+      "title": "Dhanvantarinighaṇṭu",
+      "chapters": 4,
+      "passages": 179
+    },
+    {
+      "title": "Kaiyadevanighaṇṭu",
+      "chapters": 1,
+      "passages": 50
+    },
+    {
+      "title": "Madanapālanighaṇṭu",
+      "chapters": 3,
+      "passages": 164
+    },
+    {
+      "title": "Rājanighaṇṭu",
+      "chapters": 31,
+      "passages": 1154
+    },
+    {
+      "title": "Yogaratnākara",
+      "chapters": 1,
+      "passages": 142
+    },
+    {
+      "title": "Āyurvedadīpikā",
+      "chapters": 397,
+      "passages": 684
+    },
+    {
+      "title": "Śārṅgadharasaṃhitā",
+      "chapters": 3,
+      "passages": 136
+    },
+    {
+      "title": "Śārṅgadharasaṃhitādīpikā",
+      "chapters": 107,
+      "passages": 349
+    },
+    {
+      "title": "Rasaratnasamuccaya",
+      "chapters": 18,
+      "passages": 649
+    },
+    {
+      "title": "Rasendrasārasaṃgraha",
+      "chapters": 1,
+      "passages": 137
+    },
+    {
+      "title": "Rasamañjarī",
+      "chapters": 10,
+      "passages": 295
+    },
+    {
+      "title": "Rasahṛdayatantra",
+      "chapters": 19,
+      "passages": 182
+    }
+  ]
+}

@@ -1,0 +1,915 @@
+{
+  "scope": "Live local MedGemma selection on frozen development queries. Measures surface forms in displayed quotations. Baseline takes the same number of top retrieved excerpts (minimum one). No independent human ratings or clinical claims.",
+  "model": "medgemma1.5:4b",
+  "digest": "433252621ab154668b5d8be6aff6c1b771bacba045e46e6193da8d6ad1630f2c",
+  "requestSha256": "17cec584a7207b624dfe412fff970d8778affdb5a0b3a93479f7a31841049b60",
+  "summary": {
+    "queries": 20,
+    "returned": 18,
+    "quotes": 35,
+    "baselineComplete": 0.75,
+    "selectedComplete": 0.8,
+    "baselineMeanRecall": 0.8916666666666666,
+    "selectedMeanRecall": 0.8583333333333332,
+    "improved": 2,
+    "worsened": 2,
+    "medianMs": 4305,
+    "p95Ms": 10800
+  },
+  "rows": [
+    {
+      "query": "vata and pitta",
+      "terms": [
+        "vata",
+        "pitta"
+      ],
+      "candidates": [
+        {
+          "id": "dcs1634",
+          "topics": [
+            "vata",
+            "pitta"
+          ]
+        },
+        {
+          "id": "dcs341",
+          "topics": [
+            "vata",
+            "pitta"
+          ]
+        },
+        {
+          "id": "dcs2246",
+          "topics": [
+            "vata",
+            "pitta"
+          ]
+        },
+        {
+          "id": "dcs346",
+          "topics": [
+            "vata",
+            "pitta"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs1634",
+        "dcs341"
+      ],
+      "shown": [
+        "vata",
+        "pitta"
+      ],
+      "quoteCount": 2,
+      "durationMs": 3960
+    },
+    {
+      "query": "vata pitta kapha",
+      "terms": [
+        "vata",
+        "pitta",
+        "kapha"
+      ],
+      "candidates": [
+        {
+          "id": "dcs1634",
+          "topics": [
+            "vata",
+            "pitta",
+            "kapha"
+          ]
+        },
+        {
+          "id": "dcs341",
+          "topics": [
+            "vata",
+            "pitta",
+            "kapha"
+          ]
+        },
+        {
+          "id": "dcs5856",
+          "topics": [
+            "vata",
+            "pitta"
+          ]
+        },
+        {
+          "id": "dcs4269",
+          "topics": [
+            "vata",
+            "kapha"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs341",
+        "dcs5856"
+      ],
+      "shown": [
+        "vata",
+        "pitta",
+        "kapha"
+      ],
+      "quoteCount": 2,
+      "durationMs": 3192
+    },
+    {
+      "query": "pitta and kapha",
+      "terms": [
+        "pitta",
+        "kapha"
+      ],
+      "candidates": [
+        {
+          "id": "dcs2135",
+          "topics": [
+            "pitta"
+          ]
+        },
+        {
+          "id": "dcs4281",
+          "topics": [
+            "pitta",
+            "kapha"
+          ]
+        },
+        {
+          "id": "dcs5856",
+          "topics": [
+            "pitta"
+          ]
+        },
+        {
+          "id": "dcs1635",
+          "topics": [
+            "pitta",
+            "kapha"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs4281",
+        "dcs5856"
+      ],
+      "shown": [
+        "pitta",
+        "kapha"
+      ],
+      "quoteCount": 2,
+      "durationMs": 2746
+    },
+    {
+      "query": "sleep and exercise",
+      "terms": [
+        "sleep",
+        "exercise"
+      ],
+      "candidates": [
+        {
+          "id": "dcs1577",
+          "topics": [
+            "sleep",
+            "exercise"
+          ]
+        },
+        {
+          "id": "dcs9934",
+          "topics": [
+            "sleep"
+          ]
+        },
+        {
+          "id": "dcs361",
+          "topics": [
+            "sleep",
+            "exercise"
+          ]
+        },
+        {
+          "id": "dcs306",
+          "topics": [
+            "sleep"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs9934",
+        "dcs361"
+      ],
+      "shown": [
+        "sleep",
+        "exercise"
+      ],
+      "quoteCount": 2,
+      "durationMs": 4103
+    },
+    {
+      "query": "exercise and strength",
+      "terms": [
+        "exercise",
+        "strength"
+      ],
+      "candidates": [
+        {
+          "id": "dcs1772",
+          "topics": [
+            "strength"
+          ]
+        },
+        {
+          "id": "dcs4214",
+          "topics": [
+            "exercise"
+          ]
+        },
+        {
+          "id": "dcs1577",
+          "topics": [
+            "exercise"
+          ]
+        },
+        {
+          "id": "dcs2822",
+          "topics": [
+            "exercise",
+            "strength"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs1772",
+        "dcs4214"
+      ],
+      "shown": [
+        "exercise",
+        "strength"
+      ],
+      "quoteCount": 2,
+      "durationMs": 4224
+    },
+    {
+      "query": "honey and milk",
+      "terms": [
+        "honey",
+        "milk"
+      ],
+      "candidates": [
+        {
+          "id": "dcs11267",
+          "topics": [
+            "honey",
+            "milk"
+          ]
+        },
+        {
+          "id": "dcs10449",
+          "topics": [
+            "honey",
+            "milk"
+          ]
+        },
+        {
+          "id": "dcs9982",
+          "topics": [
+            "honey"
+          ]
+        },
+        {
+          "id": "dcs11276",
+          "topics": [
+            "honey"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs11267",
+        "dcs10449"
+      ],
+      "shown": [
+        "honey",
+        "milk"
+      ],
+      "quoteCount": 2,
+      "durationMs": 3586
+    },
+    {
+      "query": "honey and ghee",
+      "terms": [
+        "honey",
+        "ghee"
+      ],
+      "candidates": [
+        {
+          "id": "dcs2536",
+          "topics": [
+            "honey"
+          ]
+        },
+        {
+          "id": "dcs11275",
+          "topics": [
+            "honey",
+            "ghee"
+          ]
+        },
+        {
+          "id": "dcs8747",
+          "topics": [
+            "honey",
+            "ghee"
+          ]
+        },
+        {
+          "id": "dcs9982",
+          "topics": [
+            "honey",
+            "ghee"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs11275",
+        "dcs8747"
+      ],
+      "shown": [
+        "honey",
+        "ghee"
+      ],
+      "quoteCount": 2,
+      "durationMs": 2728
+    },
+    {
+      "query": "milk and rice",
+      "terms": [
+        "milk",
+        "rice"
+      ],
+      "candidates": [
+        {
+          "id": "dcs2523",
+          "topics": [
+            "milk",
+            "rice"
+          ]
+        },
+        {
+          "id": "dcs2348",
+          "topics": [
+            "milk"
+          ]
+        },
+        {
+          "id": "dcs2609",
+          "topics": [
+            "milk"
+          ]
+        },
+        {
+          "id": "dcs1578",
+          "topics": [
+            "milk",
+            "rice"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs2523",
+        "dcs1578"
+      ],
+      "shown": [
+        "milk",
+        "rice"
+      ],
+      "quoteCount": 2,
+      "durationMs": 4386
+    },
+    {
+      "query": "diet and digestion",
+      "terms": [
+        "diet",
+        "digestion"
+      ],
+      "candidates": [
+        {
+          "id": "dcs10953",
+          "topics": [
+            "diet"
+          ]
+        },
+        {
+          "id": "dcs2634",
+          "topics": [
+            "diet"
+          ]
+        },
+        {
+          "id": "dcs2573",
+          "topics": [
+            "diet"
+          ]
+        },
+        {
+          "id": "dcs4484",
+          "topics": [
+            "diet"
+          ]
+        }
+      ],
+      "selected": [],
+      "shown": [],
+      "quoteCount": 0,
+      "durationMs": 2371
+    },
+    {
+      "query": "thirst and fever",
+      "terms": [
+        "thirst",
+        "fever"
+      ],
+      "candidates": [
+        {
+          "id": "dcs7968",
+          "topics": [
+            "thirst",
+            "fever"
+          ]
+        },
+        {
+          "id": "dcs8257",
+          "topics": [
+            "thirst",
+            "fever"
+          ]
+        },
+        {
+          "id": "dcs6919",
+          "topics": [
+            "fever"
+          ]
+        },
+        {
+          "id": "dcs3652",
+          "topics": [
+            "thirst",
+            "fever"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs7968",
+        "dcs8257"
+      ],
+      "shown": [
+        "thirst",
+        "fever"
+      ],
+      "quoteCount": 2,
+      "durationMs": 4127
+    },
+    {
+      "query": "water and thirst",
+      "terms": [
+        "water",
+        "thirst"
+      ],
+      "candidates": [
+        {
+          "id": "dcs3954",
+          "topics": [
+            "water",
+            "thirst"
+          ]
+        },
+        {
+          "id": "dcs227",
+          "topics": []
+        },
+        {
+          "id": "dcs2961",
+          "topics": [
+            "thirst"
+          ]
+        },
+        {
+          "id": "dcs10981",
+          "topics": [
+            "water"
+          ]
+        }
+      ],
+      "selected": [],
+      "shown": [],
+      "quoteCount": 0,
+      "durationMs": 10800
+    },
+    {
+      "query": "fever and digestion",
+      "terms": [
+        "fever",
+        "digestion"
+      ],
+      "candidates": [
+        {
+          "id": "dcs4273",
+          "topics": [
+            "fever"
+          ]
+        },
+        {
+          "id": "dcs10969",
+          "topics": [
+            "fever",
+            "digestion"
+          ]
+        },
+        {
+          "id": "dcs10223",
+          "topics": [
+            "fever"
+          ]
+        },
+        {
+          "id": "dcs10182",
+          "topics": [
+            "fever",
+            "digestion"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs10969",
+        "dcs10223"
+      ],
+      "shown": [
+        "fever",
+        "digestion"
+      ],
+      "quoteCount": 2,
+      "durationMs": 9128
+    },
+    {
+      "query": "skin and oil",
+      "terms": [
+        "skin",
+        "oil"
+      ],
+      "candidates": [
+        {
+          "id": "dcs4279",
+          "topics": [
+            "skin"
+          ]
+        },
+        {
+          "id": "dcs1564",
+          "topics": [
+            "skin"
+          ]
+        },
+        {
+          "id": "dcs1641",
+          "topics": [
+            "skin"
+          ]
+        },
+        {
+          "id": "dcs1846",
+          "topics": [
+            "oil"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs1564",
+        "dcs1846"
+      ],
+      "shown": [
+        "skin",
+        "oil"
+      ],
+      "quoteCount": 2,
+      "durationMs": 10307
+    },
+    {
+      "query": "hair and oil",
+      "terms": [
+        "hair",
+        "oil"
+      ],
+      "candidates": [
+        {
+          "id": "dcs1708",
+          "topics": [
+            "hair"
+          ]
+        },
+        {
+          "id": "dcs100",
+          "topics": [
+            "hair"
+          ]
+        },
+        {
+          "id": "dcs11058",
+          "topics": [
+            "hair",
+            "oil"
+          ]
+        },
+        {
+          "id": "dcs8427",
+          "topics": [
+            "hair",
+            "oil"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs1708",
+        "dcs100"
+      ],
+      "shown": [
+        "hair"
+      ],
+      "quoteCount": 2,
+      "durationMs": 43361
+    },
+    {
+      "query": "sweet and bitter taste",
+      "terms": [
+        "sweet",
+        "bitter",
+        "taste"
+      ],
+      "candidates": [
+        {
+          "id": "dcs1500",
+          "topics": [
+            "sweet",
+            "taste"
+          ]
+        },
+        {
+          "id": "dcs4399",
+          "topics": [
+            "taste"
+          ]
+        },
+        {
+          "id": "dcs1835",
+          "topics": [
+            "taste"
+          ]
+        },
+        {
+          "id": "dcs4145",
+          "topics": [
+            "sweet",
+            "bitter",
+            "taste"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs1500",
+        "dcs4399"
+      ],
+      "shown": [
+        "sweet",
+        "taste"
+      ],
+      "quoteCount": 2,
+      "durationMs": 5937
+    },
+    {
+      "query": "salt and taste",
+      "terms": [
+        "salt",
+        "taste"
+      ],
+      "candidates": [
+        {
+          "id": "dcs2187",
+          "topics": [
+            "salt",
+            "taste"
+          ]
+        },
+        {
+          "id": "dcs10362",
+          "topics": [
+            "salt"
+          ]
+        },
+        {
+          "id": "dcs11191",
+          "topics": [
+            "salt"
+          ]
+        },
+        {
+          "id": "dcs10164",
+          "topics": [
+            "salt"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs2187",
+        "dcs10362"
+      ],
+      "shown": [
+        "salt",
+        "taste"
+      ],
+      "quoteCount": 2,
+      "durationMs": 9582
+    },
+    {
+      "query": "ginger and digestion",
+      "terms": [
+        "ginger",
+        "digestion"
+      ],
+      "candidates": [
+        {
+          "id": "dcs9957",
+          "topics": [
+            "ginger",
+            "digestion"
+          ]
+        },
+        {
+          "id": "dcs9630",
+          "topics": [
+            "ginger",
+            "digestion"
+          ]
+        },
+        {
+          "id": "dcs6882",
+          "topics": [
+            "ginger",
+            "digestion"
+          ]
+        },
+        {
+          "id": "dcs7521",
+          "topics": [
+            "ginger"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs9957",
+        "dcs9630"
+      ],
+      "shown": [
+        "ginger",
+        "digestion"
+      ],
+      "quoteCount": 2,
+      "durationMs": 5654
+    },
+    {
+      "query": "winter and summer",
+      "terms": [
+        "winter",
+        "summer"
+      ],
+      "candidates": [
+        {
+          "id": "dcs1500",
+          "topics": [
+            "winter",
+            "summer"
+          ]
+        },
+        {
+          "id": "dcs2410",
+          "topics": [
+            "winter"
+          ]
+        },
+        {
+          "id": "dcs1497",
+          "topics": [
+            "winter"
+          ]
+        },
+        {
+          "id": "dcs1777",
+          "topics": [
+            "winter",
+            "summer"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs1500",
+        "dcs2410"
+      ],
+      "shown": [
+        "winter",
+        "summer"
+      ],
+      "quoteCount": 2,
+      "durationMs": 4391
+    },
+    {
+      "query": "sleep and memory",
+      "terms": [
+        "sleep",
+        "memory"
+      ],
+      "candidates": [
+        {
+          "id": "dcs634",
+          "topics": [
+            "memory"
+          ]
+        },
+        {
+          "id": "dcs812",
+          "topics": [
+            "sleep",
+            "memory"
+          ]
+        },
+        {
+          "id": "dcs506",
+          "topics": [
+            "sleep"
+          ]
+        },
+        {
+          "id": "dcs2829",
+          "topics": [
+            "memory"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs634",
+        "dcs812"
+      ],
+      "shown": [
+        "sleep",
+        "memory"
+      ],
+      "quoteCount": 2,
+      "durationMs": 4641
+    },
+    {
+      "query": "ghee milk honey",
+      "terms": [
+        "ghee",
+        "milk",
+        "honey"
+      ],
+      "candidates": [
+        {
+          "id": "dcs9982",
+          "topics": [
+            "ghee",
+            "honey"
+          ]
+        },
+        {
+          "id": "dcs2682",
+          "topics": [
+            "ghee"
+          ]
+        },
+        {
+          "id": "dcs2736",
+          "topics": [
+            "ghee",
+            "milk",
+            "honey"
+          ]
+        },
+        {
+          "id": "dcs2504",
+          "topics": [
+            "ghee",
+            "milk",
+            "honey"
+          ]
+        }
+      ],
+      "selected": [
+        "dcs2736"
+      ],
+      "shown": [
+        "ghee",
+        "milk",
+        "honey"
+      ],
+      "quoteCount": 1,
+      "durationMs": 3360
+    }
+  ]
+}

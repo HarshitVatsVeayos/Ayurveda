@@ -1,0 +1,579 @@
+{
+  "scope": "Exploratory out-of-fold questionnaire label comparison after holdout inspection. Sama for equal counts is a prior. No clinical reference.",
+  "classes": [
+    "Kapha",
+    "Pitta",
+    "Pitta-Kapha",
+    "Sama",
+    "Vata",
+    "Vata-Kapha",
+    "Vata-Pitta"
+  ],
+  "last_confusion_column": "abstained",
+  "unseen_counts": {
+    "groups": 188,
+    "baseline": {
+      "accuracy_including_abstentions": 0.8957088538837589,
+      "coverage": 1.0,
+      "abstentions": 0,
+      "macro_f1": 0.7865318671730365,
+      "class_metrics": {
+        "Kapha": {
+          "precision": 0.9970414201183432,
+          "recall": 1.0,
+          "f1-score": 0.9985185185185185,
+          "support": 337.0
+        },
+        "Pitta": {
+          "precision": 0.9904761904761905,
+          "recall": 0.9904761904761905,
+          "f1-score": 0.9904761904761905,
+          "support": 210.0
+        },
+        "Pitta-Kapha": {
+          "precision": 0.7517006802721088,
+          "recall": 0.6927899686520376,
+          "f1-score": 0.7210440456769984,
+          "support": 319.0
+        },
+        "Sama": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 37.0
+        },
+        "Vata": {
+          "precision": 0.9969418960244648,
+          "recall": 1.0,
+          "f1-score": 0.998468606431853,
+          "support": 326.0
+        },
+        "Vata-Kapha": {
+          "precision": 0.9214501510574018,
+          "recall": 0.9442724458204335,
+          "f1-score": 0.9327217125382263,
+          "support": 323.0
+        },
+        "Vata-Pitta": {
+          "precision": 0.8571428571428571,
+          "recall": 0.8719723183391004,
+          "f1-score": 0.8644939965694682,
+          "support": 289.0
+        },
+        "accuracy": 0.8957088538837589,
+        "macro avg": {
+          "precision": 0.7878218850130523,
+          "recall": 0.7856444176125373,
+          "f1-score": 0.7865318671730365,
+          "support": 1841.0
+        },
+        "weighted avg": {
+          "precision": 0.8985014764782653,
+          "recall": 0.8957088538837589,
+          "f1-score": 0.8968617246968553,
+          "support": 1841.0
+        }
+      },
+      "confusion": [
+        [
+          337,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          208,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          221,
+          47,
+          0,
+          26,
+          23,
+          0
+        ],
+        [
+          0,
+          0,
+          36,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          326,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          305,
+          18,
+          0
+        ],
+        [
+          0,
+          1,
+          36,
+          0,
+          0,
+          0,
+          252,
+          0
+        ]
+      ]
+    },
+    "challenger": {
+      "accuracy_including_abstentions": 0.9614340032590983,
+      "coverage": 0.9646931015752308,
+      "abstentions": 65,
+      "macro_f1": 0.9782412084975559,
+      "class_metrics": {
+        "Kapha": {
+          "precision": 0.9970414201183432,
+          "recall": 1.0,
+          "f1-score": 0.9985185185185185,
+          "support": 337.0
+        },
+        "Pitta": {
+          "precision": 0.9904761904761905,
+          "recall": 0.9904761904761905,
+          "f1-score": 0.9904761904761905,
+          "support": 210.0
+        },
+        "Pitta-Kapha": {
+          "precision": 0.9968553459119497,
+          "recall": 0.9937304075235109,
+          "f1-score": 0.9952904238618524,
+          "support": 319.0
+        },
+        "Sama": {
+          "precision": 1.0,
+          "recall": 0.972972972972973,
+          "f1-score": 0.9863013698630136,
+          "support": 37.0
+        },
+        "Vata": {
+          "precision": 0.9969418960244648,
+          "recall": 1.0,
+          "f1-score": 0.998468606431853,
+          "support": 326.0
+        },
+        "Vata-Kapha": {
+          "precision": 1.0,
+          "recall": 0.9473684210526315,
+          "f1-score": 0.972972972972973,
+          "support": 323.0
+        },
+        "Vata-Pitta": {
+          "precision": 0.995850622406639,
+          "recall": 0.8304498269896193,
+          "f1-score": 0.9056603773584906,
+          "support": 289.0
+        },
+        "micro avg": {
+          "precision": 0.9966216216216216,
+          "recall": 0.9614340032590983,
+          "f1-score": 0.9787116394802322,
+          "support": 1841.0
+        },
+        "macro avg": {
+          "precision": 0.9967379249910839,
+          "recall": 0.9621425455735608,
+          "f1-score": 0.9782412084975559,
+          "support": 1841.0
+        },
+        "weighted avg": {
+          "precision": 0.9966342758855448,
+          "recall": 0.9614340032590983,
+          "f1-score": 0.9777286375129066,
+          "support": 1841.0
+        }
+      },
+      "confusion": [
+        [
+          337,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          208,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          317,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          36,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          326,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          306,
+          0,
+          17
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          240,
+          48
+        ]
+      ]
+    },
+    "paired_accuracy_delta": 0.06572514937533949,
+    "cluster_bootstrap_95_interval": [
+      -0.006643580194582374,
+      0.1408055717736955
+    ]
+  },
+  "unseen_sorted_counts": {
+    "groups": 46,
+    "baseline": {
+      "accuracy_including_abstentions": 0.8891906572514937,
+      "coverage": 1.0,
+      "abstentions": 0,
+      "macro_f1": 0.7804236827997599,
+      "class_metrics": {
+        "Kapha": {
+          "precision": 0.9970414201183432,
+          "recall": 1.0,
+          "f1-score": 0.9985185185185185,
+          "support": 337.0
+        },
+        "Pitta": {
+          "precision": 0.9904761904761905,
+          "recall": 0.9904761904761905,
+          "f1-score": 0.9904761904761905,
+          "support": 210.0
+        },
+        "Pitta-Kapha": {
+          "precision": 0.7921146953405018,
+          "recall": 0.6927899686520376,
+          "f1-score": 0.7391304347826086,
+          "support": 319.0
+        },
+        "Sama": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 37.0
+        },
+        "Vata": {
+          "precision": 0.9969418960244648,
+          "recall": 1.0,
+          "f1-score": 0.998468606431853,
+          "support": 326.0
+        },
+        "Vata-Kapha": {
+          "precision": 0.8519553072625698,
+          "recall": 0.9442724458204335,
+          "f1-score": 0.895741556534508,
+          "support": 323.0
+        },
+        "Vata-Pitta": {
+          "precision": 0.851063829787234,
+          "recall": 0.8304498269896193,
+          "f1-score": 0.840630472854641,
+          "support": 289.0
+        },
+        "accuracy": 0.8891906572514937,
+        "macro avg": {
+          "precision": 0.7827990484299007,
+          "recall": 0.7797126331340402,
+          "f1-score": 0.7804236827997599,
+          "support": 1841.0
+        },
+        "weighted avg": {
+          "precision": 0.8923572056229211,
+          "recall": 0.8891906572514937,
+          "f1-score": 0.8897614582014199,
+          "support": 1841.0
+        }
+      },
+      "confusion": [
+        [
+          337,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          208,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          221,
+          47,
+          0,
+          26,
+          23,
+          0
+        ],
+        [
+          0,
+          0,
+          36,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          326,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          305,
+          18,
+          0
+        ],
+        [
+          0,
+          1,
+          21,
+          0,
+          0,
+          27,
+          240,
+          0
+        ]
+      ]
+    },
+    "challenger": {
+      "accuracy_including_abstentions": 0.9614340032590983,
+      "coverage": 0.9646931015752308,
+      "abstentions": 65,
+      "macro_f1": 0.9782412084975559,
+      "class_metrics": {
+        "Kapha": {
+          "precision": 0.9970414201183432,
+          "recall": 1.0,
+          "f1-score": 0.9985185185185185,
+          "support": 337.0
+        },
+        "Pitta": {
+          "precision": 0.9904761904761905,
+          "recall": 0.9904761904761905,
+          "f1-score": 0.9904761904761905,
+          "support": 210.0
+        },
+        "Pitta-Kapha": {
+          "precision": 0.9968553459119497,
+          "recall": 0.9937304075235109,
+          "f1-score": 0.9952904238618524,
+          "support": 319.0
+        },
+        "Sama": {
+          "precision": 1.0,
+          "recall": 0.972972972972973,
+          "f1-score": 0.9863013698630136,
+          "support": 37.0
+        },
+        "Vata": {
+          "precision": 0.9969418960244648,
+          "recall": 1.0,
+          "f1-score": 0.998468606431853,
+          "support": 326.0
+        },
+        "Vata-Kapha": {
+          "precision": 1.0,
+          "recall": 0.9473684210526315,
+          "f1-score": 0.972972972972973,
+          "support": 323.0
+        },
+        "Vata-Pitta": {
+          "precision": 0.995850622406639,
+          "recall": 0.8304498269896193,
+          "f1-score": 0.9056603773584906,
+          "support": 289.0
+        },
+        "micro avg": {
+          "precision": 0.9966216216216216,
+          "recall": 0.9614340032590983,
+          "f1-score": 0.9787116394802322,
+          "support": 1841.0
+        },
+        "macro avg": {
+          "precision": 0.9967379249910839,
+          "recall": 0.9621425455735608,
+          "f1-score": 0.9782412084975559,
+          "support": 1841.0
+        },
+        "weighted avg": {
+          "precision": 0.9966342758855448,
+          "recall": 0.9614340032590983,
+          "f1-score": 0.9777286375129066,
+          "support": 1841.0
+        }
+      },
+      "confusion": [
+        [
+          337,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          208,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          317,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          36,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          326,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          306,
+          0,
+          17
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          240,
+          48
+        ]
+      ]
+    },
+    "paired_accuracy_delta": 0.07224334600760456,
+    "cluster_bootstrap_95_interval": [
+      -0.009878841882897426,
+      0.16212029777338763
+    ]
+  }
+}

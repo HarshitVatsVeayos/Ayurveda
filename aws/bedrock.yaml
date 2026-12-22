@@ -1,0 +1,78 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: VEAYOS regional inference role and account spending notifications
+Parameters:
+  GoogleServiceAccountId:
+    Type: String
+    AllowedPattern: '[0-9]{18,22}'
+    Description: Numeric unique ID of the dedicated assistant service account
+  AlertEmail:
+    Type: String
+    AllowedPattern: '[^@ ]+@[^@ ]+'
+  # Budget notifications describe account spending. Application quotas are enforced
+  # separately in Firestore.
+  MonthlyUSD:
+    Type: Number
+    Default: 10
+    MinValue: 1
+Resources:
+  AssistantRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'veayos-assistant-${AWS::AccountId}'
+      # Bind the Google subject and authorized party to the dedicated service account.
+      # The original audience must match this exact role ARN.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: accounts.google.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref GoogleServiceAccountId
+                accounts.google.com:sub: !Ref GoogleServiceAccountId
+                accounts.google.com:oaud: !Sub 'arn:aws:iam::${AWS::AccountId}:role/veayos-assistant-${AWS::AccountId}'
+      # The Converse request needs only InvokeModel for the configured Mumbai model. Keep
+      # this ARN aligned with functions/src/bedrock.ts.
+      Policies:
+        - PolicyName: InvokeOneRegionalModel
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: arn:aws:bedrock:ap-south-1::foundation-model/google.gemma-3-12b-it
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: ap-south-1
+  # Account-wide to catch unexpected adjacent service costs, too.
+  SpendingAlerts:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyUSD
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+Outputs:
+  BedrockRoleArn:
+    Value: !GetAtt AssistantRole.Arn

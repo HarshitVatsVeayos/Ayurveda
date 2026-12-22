@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  // All writes go through validated callable functions. Clients only read their own data.
+  match /users/{uid} {
+   allow read: if request.auth != null && request.auth.uid == uid;
+   allow write: if false;
+   // Nested assessments and drafts use the same owner check. Practitioner access goes
+   // through role-checked callable functions.
+   match /{document=**} {
+    allow read: if request.auth != null && request.auth.uid == uid;
+    allow write: if false;
+   }
+  }
+  // Server-only clinic billing and membership records.
+  match /clinics/{id} { allow read, write: if false; }
+  match /members/{uid} { allow read, write: if false; }
+  match /payments/{orderId} { allow read, write: if false; }
+  // Keep project quotas, knowledge drafts and other server collections private.
+  match /{document=**} { allow read, write: if false; }
+ }
+}

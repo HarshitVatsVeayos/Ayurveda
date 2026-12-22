@@ -1,0 +1,39 @@
+{
+  "name": "prakriti-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "build:functions": "npm --prefix functions run build",
+    "test:e2e": "playwright test",
+    "evaluate:medgemma": "npm run build:functions && node --experimental-strip-types scripts/evaluate-medgemma.mjs",
+    "evaluate:library": "node --experimental-strip-types scripts/evaluate-library.mjs",
+    "test:firebase": "npm run build:functions && node scripts/local.mjs --services",
+    "test:medgemma": "npm run build:functions && node scripts/local.mjs --services --live-medgemma",
+    "model:pull": "ollama pull medgemma1.5:4b",
+    "dev:local": "npm run build:functions && node scripts/local.mjs",
+    "test:local": "npm run build:functions && node scripts/local.mjs --test",
+    "local:role": "node scripts/local-role.mjs",
+    "test:validation": ".venv/bin/python ml/test_validate.py",
+    "evaluate:bedrock": "npm run build:functions && node scripts/evaluate-bedrock.cjs"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "prettier": "^3.10.3",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}

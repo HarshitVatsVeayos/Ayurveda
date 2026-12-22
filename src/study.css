@@ -1,0 +1,105 @@
+/* Standalone study page. Keep these styles independent of dashboard navigation and theme overrides. */
+body {
+  margin: 0;
+  background: #f2f7fb;
+  color: #102c54;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 660px;
+  margin: auto;
+  padding: 24px 18px 64px;
+}
+header,
+label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  justify-content: space-between;
+  color: #066965;
+}
+img {
+  width: 96px;
+}
+h1 {
+  line-height: 1.2;
+  font-size: clamp(1.6rem, 5vw, 2.35rem);
+}
+/* Give each question and download notice a distinct surface. */
+fieldset,
+aside,
+a {
+  display: block;
+  min-width: 0;
+  margin: 20px 0;
+  background: white;
+  border: 1px solid #bdd5df;
+  border-radius: 14px;
+  padding: 16px;
+}
+legend,
+.count,
+a {
+  font-weight: 700;
+  color: #075684;
+}
+label {
+  cursor: pointer;
+  padding: 10px 5px;
+  border-radius: 8px;
+}
+label:has(input[type="text"]) {
+  display: grid;
+  cursor: auto;
+}
+/* Highlight the entire selected response so the choice stays visible on narrow screens. */
+label:has(input:checked) {
+  background: #deefee;
+}
+input {
+  accent-color: #00675e;
+  flex-shrink: 0;
+}
+input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #648299;
+  border-radius: 8px;
+  padding: 12px;
+  font: 16px monospace;
+}
+/* Keep the completion count visible while the participant scrolls through all 21 items. */
+.count {
+  position: sticky;
+  top: 0;
+  background: #f2f7fb;
+  padding: 8px;
+  border-bottom: 3px solid #138987;
+  z-index: 1;
+}
+input {
+  scroll-margin-top: 84px;
+}
+button {
+  border: none;
+  border-radius: 10px;
+  background: #00685f;
+  color: white;
+  padding: 12px 18px;
+  font: inherit;
+  cursor: pointer;
+}
+aside button {
+  display: block;
+  margin-top: 10px;
+}
+footer {
+  margin-top: 28px;
+  font-size: 14px;
+  color: #435b72;
+}

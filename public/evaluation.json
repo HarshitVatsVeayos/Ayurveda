@@ -1,0 +1,528 @@
+{
+  "source": "https://doi.org/10.5281/zenodo.17607907",
+  "total": 1857,
+  "complete": 1841,
+  "score_discrepancies": 53,
+  "train": 1473,
+  "test": 368,
+  "classes": [
+    "Kapha",
+    "Pitta",
+    "Pitta-Kapha",
+    "Sama",
+    "Vata",
+    "Vata-Kapha",
+    "Vata-Pitta"
+  ],
+  "cv": {
+    "tree": {
+      "macro_f1": 0.9937987225578915,
+      "log_loss": 0.1507819288283332
+    },
+    "logistic": {
+      "macro_f1": 0.8363166667771607,
+      "log_loss": 0.16074876806225288
+    },
+    "forest": {
+      "macro_f1": 0.9937987225578915,
+      "log_loss": 0.08799092307304493
+    },
+    "extra_trees": {
+      "macro_f1": 0.9937944921830887,
+      "log_loss": 0.2168117494209587
+    }
+  },
+  "winner": "tree",
+  "held_out": {
+    "accuracy": 1.0,
+    "accuracy_95ci": [
+      0.9896690949070681,
+      1.0
+    ],
+    "balanced_accuracy": 1.0,
+    "macro_f1": 1.0,
+    "mcc": 1.0,
+    "kappa": 1.0,
+    "log_loss": 0.004109390540930183,
+    "brier": 0.001017176596886742,
+    "ece10": 0.0038043478260869575,
+    "macro_auc_ovr": 1.0,
+    "macro_average_precision": 1.0,
+    "coverage_at_80": 0.9972826086956522,
+    "accuracy_at_80": 1.0,
+    "confusion": [
+      [
+        67,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        42,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        8,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        65,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        65,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        58
+      ]
+    ],
+    "report": {
+      "Kapha": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 67.0
+      },
+      "Pitta": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 42.0
+      },
+      "Pitta-Kapha": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 63.0
+      },
+      "Sama": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 8.0
+      },
+      "Vata": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 65.0
+      },
+      "Vata-Kapha": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 65.0
+      },
+      "Vata-Pitta": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 58.0
+      },
+      "accuracy": 1.0,
+      "macro avg": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 368.0
+      },
+      "weighted avg": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 368.0
+      }
+    },
+    "app_policy": {
+      "columns": [
+        "Kapha",
+        "Pitta",
+        "Pitta-Kapha",
+        "Sama",
+        "Vata",
+        "Vata-Kapha",
+        "Vata-Pitta",
+        "Withheld"
+      ],
+      "confusion": [
+        [
+          63,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4
+        ],
+        [
+          0,
+          41,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          63,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          8,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          62,
+          0,
+          0,
+          3
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          65,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          58,
+          0
+        ]
+      ],
+      "agreement_all": 0.9782608695652174,
+      "agreement_all_cluster_ci95": [
+        0.9583333333333334,
+        0.9930719926352423
+      ],
+      "coverage_cluster_ci95": [
+        0.9583333333333334,
+        0.9930719926352423
+      ],
+      "macro_f1": 0.9905086470307987,
+      "balanced_accuracy": 0.9814764482141881,
+      "mcc": 0.9745298649433942,
+      "kappa": 0.9741366435618339,
+      "seen_score_triples": 361,
+      "accepted": 360,
+      "abstained": 8,
+      "coverage": 0.9782608695652174,
+      "accuracy_on_accepted": 1.0,
+      "groups_train": 1453,
+      "groups_test": 362,
+      "unique_test_score_triples": 130
+    },
+    "one_answer_sensitivity": {
+      "accepted_records": 360,
+      "alternatives_per_record": 42,
+      "fully_stable_records": 118,
+      "records_with_label_switch": 210,
+      "records_with_abstention": 42,
+      "share_unchanged": 0.7191137566137566,
+      "share_changed": 0.26025132275132273,
+      "share_withheld": 0.020634920634920634
+    }
+  },
+  "unseen_counts": {
+    "accuracy": 0.8957088538837589,
+    "accuracy_95ci": [
+      0.8809137254433904,
+      0.9088560366321977
+    ],
+    "balanced_accuracy": 0.7856444176125373,
+    "macro_f1": 0.7865318671730365,
+    "mcc": 0.8755444726883567,
+    "kappa": 0.8754182278804019,
+    "log_loss": 3.7604020583339324,
+    "brier": 0.20887075705071395,
+    "ece10": 0.10336874785543987,
+    "macro_auc_ovr": 0.8837849689277926,
+    "macro_average_precision": 0.7440333217028497,
+    "coverage_at_80": 0.9994568169473113,
+    "accuracy_at_80": 0.8956521739130435,
+    "confusion": [
+      [
+        337,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        208,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        221,
+        47,
+        0,
+        26,
+        23
+      ],
+      [
+        0,
+        0,
+        36,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        326,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        305,
+        18
+      ],
+      [
+        0,
+        1,
+        36,
+        0,
+        0,
+        0,
+        252
+      ]
+    ],
+    "report": {
+      "Kapha": {
+        "precision": 0.9970414201183432,
+        "recall": 1.0,
+        "f1-score": 0.9985185185185185,
+        "support": 337.0
+      },
+      "Pitta": {
+        "precision": 0.9904761904761905,
+        "recall": 0.9904761904761905,
+        "f1-score": 0.9904761904761905,
+        "support": 210.0
+      },
+      "Pitta-Kapha": {
+        "precision": 0.7517006802721088,
+        "recall": 0.6927899686520376,
+        "f1-score": 0.7210440456769984,
+        "support": 319.0
+      },
+      "Sama": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 37.0
+      },
+      "Vata": {
+        "precision": 0.9969418960244648,
+        "recall": 1.0,
+        "f1-score": 0.998468606431853,
+        "support": 326.0
+      },
+      "Vata-Kapha": {
+        "precision": 0.9214501510574018,
+        "recall": 0.9442724458204335,
+        "f1-score": 0.9327217125382263,
+        "support": 323.0
+      },
+      "Vata-Pitta": {
+        "precision": 0.8571428571428571,
+        "recall": 0.8719723183391004,
+        "f1-score": 0.8644939965694682,
+        "support": 289.0
+      },
+      "accuracy": 0.8957088538837589,
+      "macro avg": {
+        "precision": 0.7878218850130523,
+        "recall": 0.7856444176125373,
+        "f1-score": 0.7865318671730365,
+        "support": 1841.0
+      },
+      "weighted avg": {
+        "precision": 0.8985014764782653,
+        "recall": 0.8957088538837589,
+        "f1-score": 0.8968617246968553,
+        "support": 1841.0
+      }
+    }
+  },
+  "majority_baseline": 0.18206521739130435,
+  "version": "bpi21-tree-v1",
+  "model_sha256": "dcd5a5c2f7d2b8add33b5e0f9516b4e5f5e79e09d863a6965b02fc32b783b01e",
+  "training_evidence": {
+    "combinations": 182,
+    "singletons": 33,
+    "conflicting": 4
+  },
+  "unseen_fallback": {
+    "scope": "Exploratory leave-one-count-triple-out comparison. No clinical reference. The deployed app withholds unseen triples.",
+    "groups": 188,
+    "shapes": 46,
+    "covered_shapes": 31,
+    "overall": {
+      "records": 1841,
+      "answered": 1393,
+      "matched": 1389,
+      "different": 4,
+      "withheld": 448,
+      "raw_tree_matched": 1586,
+      "raw_tree_matched_on_answered": 1284
+    },
+    "per_label": {
+      "Kapha": {
+        "records": 337,
+        "answered": 309,
+        "matched": 309,
+        "different": 0,
+        "withheld": 28,
+        "raw_tree_matched": 337,
+        "raw_tree_matched_on_answered": 309
+      },
+      "Pitta": {
+        "records": 210,
+        "answered": 162,
+        "matched": 160,
+        "different": 2,
+        "withheld": 48,
+        "raw_tree_matched": 208,
+        "raw_tree_matched_on_answered": 160
+      },
+      "Pitta-Kapha": {
+        "records": 319,
+        "answered": 244,
+        "matched": 243,
+        "different": 1,
+        "withheld": 75,
+        "raw_tree_matched": 239,
+        "raw_tree_matched_on_answered": 194
+      },
+      "Sama": {
+        "records": 37,
+        "answered": 1,
+        "matched": 0,
+        "different": 1,
+        "withheld": 36,
+        "raw_tree_matched": 0,
+        "raw_tree_matched_on_answered": 0
+      },
+      "Vata": {
+        "records": 326,
+        "answered": 262,
+        "matched": 262,
+        "different": 0,
+        "withheld": 64,
+        "raw_tree_matched": 326,
+        "raw_tree_matched_on_answered": 262
+      },
+      "Vata-Kapha": {
+        "records": 323,
+        "answered": 216,
+        "matched": 216,
+        "different": 0,
+        "withheld": 107,
+        "raw_tree_matched": 274,
+        "raw_tree_matched_on_answered": 198
+      },
+      "Vata-Pitta": {
+        "records": 289,
+        "answered": 199,
+        "matched": 199,
+        "different": 0,
+        "withheld": 90,
+        "raw_tree_matched": 202,
+        "raw_tree_matched_on_answered": 161
+      }
+    },
+    "agreement_when_classified_shape_bootstrap95": [
+      0.9931573593491693,
+      0.999424634278526
+    ],
+    "original_holdout_unseen": {
+      "records": 7,
+      "answered": 2,
+      "matched": 2
+    }
+  }
+}

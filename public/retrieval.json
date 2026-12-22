@@ -1,0 +1,1184 @@
+{
+  "scope": "Hand-selected English keywords and Sanskrit substring matches. No human relevance ratings or MedGemma evaluation.",
+  "summary": {
+    "hit1": 1,
+    "hit4": 1,
+    "mrr4": 1,
+    "precision4": 0.9861111111111112,
+    "negatives": {
+      "javascript compiler": 0,
+      "lunar spacecraft": 0,
+      "cryptocurrency": 0,
+      "wifi router": 0,
+      "quantum computing": 0
+    }
+  },
+  "rows": [
+    {
+      "query": "sleep",
+      "pattern": "nidr|svapn",
+      "ids": [
+        "dcs2320",
+        "dcs2344",
+        "dcs9934",
+        "dcs4473"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "exercise",
+      "pattern": "vyayam",
+      "ids": [
+        "dcs1622",
+        "dcs4214",
+        "dcs4234",
+        "dcs1577"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "digestion",
+      "pattern": "agni|pacan|agn[eiy]",
+      "ids": [
+        "dcs10183",
+        "dcs10726",
+        "dcs8176",
+        "dcs9957"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "thirst",
+      "pattern": "trs",
+      "ids": [
+        "dcs2307",
+        "dcs8457",
+        "dcs1039",
+        "dcs1472"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        0
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 0.75
+    },
+    {
+      "query": "milk",
+      "pattern": "ksir|dugdh",
+      "ids": [
+        "dcs9683",
+        "dcs5852",
+        "dcs9963",
+        "dcs11034"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "rice",
+      "pattern": "sali",
+      "ids": [
+        "dcs2523",
+        "dcs1856",
+        "dcs4238",
+        "dcs10071"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "honey",
+      "pattern": "madhu",
+      "ids": [
+        "dcs8376",
+        "dcs9611",
+        "dcs4481",
+        "dcs2725"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "ghee",
+      "pattern": "ghrt",
+      "ids": [
+        "dcs9752",
+        "dcs9933",
+        "dcs2536",
+        "dcs9607"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "fever",
+      "pattern": "jvar",
+      "ids": [
+        "dcs9916",
+        "dcs1124",
+        "dcs1747",
+        "dcs9624"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "turmeric",
+      "pattern": "haridr",
+      "ids": [
+        "dcs6933",
+        "dcs7082",
+        "dcs10433",
+        "dcs10412"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "diet",
+      "pattern": "ahar|anna",
+      "ids": [
+        "dcs1679",
+        "dcs2637",
+        "dcs4472",
+        "dcs9929"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "ginger",
+      "pattern": "sunth|ardrak",
+      "ids": [
+        "dcs5393",
+        "dcs7522",
+        "dcs10018",
+        "dcs6882"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "skin",
+      "pattern": "tva[cgk]",
+      "ids": [
+        "dcs2181",
+        "dcs2368",
+        "dcs2506",
+        "dcs1743"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "water",
+      "pattern": "jala|udak",
+      "ids": [
+        "dcs1552",
+        "dcs9953",
+        "dcs10352",
+        "dcs1517"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "hair",
+      "pattern": "kes",
+      "ids": [
+        "dcs100",
+        "dcs2354",
+        "dcs1677",
+        "dcs1731"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "memory",
+      "pattern": "smrt",
+      "ids": [
+        "dcs1729",
+        "dcs9557",
+        "dcs10773",
+        "dcs6639"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "wind",
+      "pattern": "vat",
+      "ids": [
+        "dcs1655",
+        "dcs1562",
+        "dcs1773",
+        "dcs1622"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    },
+    {
+      "query": "taste",
+      "pattern": "ras",
+      "ids": [
+        "dcs1820",
+        "dcs1724",
+        "dcs4399",
+        "dcs1835"
+      ],
+      "hits": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "hit1": 1,
+      "hit4": 1,
+      "rr": 1,
+      "precision4": 1
+    }
+  ],
+  "multiTopic": {
+    "scope": "Surface-form proxy for concept coverage, comparing four distinct chapters with the best available chapters. No human ratings.",
+    "patterns": {
+      "sleep": "nidr|svapn",
+      "exercise": "vyayam",
+      "digestion": "agni|pacan|agn[eiy]",
+      "thirst": "trs",
+      "milk": "ksir|dugdh",
+      "rice": "sali",
+      "honey": "madhu",
+      "ghee": "ghrt",
+      "fever": "jvar",
+      "turmeric": "haridr",
+      "diet": "ahar|anna",
+      "ginger": "sunth|ardrak",
+      "skin": "tva[cgk]",
+      "water": "jala|udak",
+      "hair": "kes",
+      "memory": "smrt",
+      "wind": "vat",
+      "taste": "ras",
+      "vata": "vat[aieo]",
+      "pitta": "pitt",
+      "kapha": "kaph|slesm",
+      "oil": "tail",
+      "strength": "bal[aieo]",
+      "winter": "hemant",
+      "summer": "grism",
+      "sweet": "madhur",
+      "bitter": "tikt",
+      "salt": "lavan"
+    },
+    "summary": {
+      "ndcg4": 0.9805814179572344,
+      "completeAt1": 1,
+      "completeAt4": 1,
+      "rr4": 1
+    },
+    "rows": [
+      {
+        "query": "vata and pitta",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs1634",
+          "dcs341",
+          "dcs2246",
+          "dcs346"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "vata pitta kapha",
+        "grades": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "ideal": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "ids": [
+          "dcs1634",
+          "dcs341",
+          "dcs5856",
+          "dcs4269"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "pitta and kapha",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs2135",
+          "dcs4281",
+          "dcs5856",
+          "dcs1635"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "sleep and exercise",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs1577",
+          "dcs9934",
+          "dcs361",
+          "dcs306"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "exercise and strength",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs1772",
+          "dcs4214",
+          "dcs1577",
+          "dcs2822"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "honey and milk",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs11267",
+          "dcs10449",
+          "dcs9982",
+          "dcs11276"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "honey and ghee",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs2536",
+          "dcs11275",
+          "dcs8747",
+          "dcs9982"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "milk and rice",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs2523",
+          "dcs2348",
+          "dcs2609",
+          "dcs1578"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "diet and digestion",
+        "grades": [
+          2,
+          2,
+          2,
+          1
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs10953",
+          "dcs2634",
+          "dcs2573",
+          "dcs4484"
+        ],
+        "ndcg4": 0.8879149758192549,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "thirst and fever",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs7968",
+          "dcs8257",
+          "dcs6919",
+          "dcs3652"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "water and thirst",
+        "grades": [
+          2,
+          1,
+          2,
+          1
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs3954",
+          "dcs227",
+          "dcs2961",
+          "dcs10981"
+        ],
+        "ndcg4": 0.723713383325435,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "fever and digestion",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs4273",
+          "dcs10969",
+          "dcs10223",
+          "dcs10182"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "skin and oil",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs4279",
+          "dcs1564",
+          "dcs1641",
+          "dcs1846"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "hair and oil",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs1708",
+          "dcs100",
+          "dcs11058",
+          "dcs8427"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "sweet and bitter taste",
+        "grades": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "ideal": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "ids": [
+          "dcs1500",
+          "dcs4399",
+          "dcs1835",
+          "dcs4145"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "salt and taste",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs2187",
+          "dcs10362",
+          "dcs11191",
+          "dcs10164"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "ginger and digestion",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs9957",
+          "dcs9630",
+          "dcs6882",
+          "dcs7521"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "winter and summer",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs1500",
+          "dcs2410",
+          "dcs1497",
+          "dcs1777"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "sleep and memory",
+        "grades": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ideal": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ids": [
+          "dcs634",
+          "dcs812",
+          "dcs506",
+          "dcs2829"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      },
+      {
+        "query": "ghee milk honey",
+        "grades": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "ideal": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "ids": [
+          "dcs9982",
+          "dcs2682",
+          "dcs2736",
+          "dcs2504"
+        ],
+        "ndcg4": 1,
+        "completeAt1": 1,
+        "completeAt4": 1,
+        "rr4": 1
+      }
+    ]
+  },
+  "annotations": {
+    "scope": "Number of retrieved passages with a target DCS WordSem ID. These annotations also inform ranking. Missing annotations are unknown. Display requires matching the lemma as well.",
+    "total": 72,
+    "baseline": 9,
+    "ranked": 72,
+    "displayed": 72,
+    "rows": [
+      {
+        "query": "sleep",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "exercise",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "digestion",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "thirst",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "milk",
+        "baseline": 3,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "rice",
+        "baseline": 2,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "honey",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "ghee",
+        "baseline": 2,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "fever",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "turmeric",
+        "baseline": 1,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "diet",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "ginger",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "skin",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "water",
+        "baseline": 1,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "hair",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "memory",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "wind",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      },
+      {
+        "query": "taste",
+        "baseline": 0,
+        "ranked": 4,
+        "displayed": 4
+      }
+    ]
+  },
+  "bookCoverage": {
+    "scope": "Each mapped term searched within each work. Available counts pairs with DCS annotations. Slots cap available annotated chapters at four per pair. This checks retrieval of indexed annotations, without independent relevance judgments.",
+    "searches": 986,
+    "totals": {
+      "available": 488,
+      "surfaced": 488,
+      "slots": 1183,
+      "filled": 1183
+    },
+    "rows": [
+      {
+        "title": "Carakasaṃhitā",
+        "available": 45,
+        "surfaced": 45,
+        "slots": 116,
+        "filled": 116,
+        "missed": []
+      },
+      {
+        "title": "Suśrutasaṃhitā",
+        "available": 57,
+        "surfaced": 57,
+        "slots": 218,
+        "filled": 218,
+        "missed": []
+      },
+      {
+        "title": "Aṣṭāṅgahṛdayasaṃhitā",
+        "available": 56,
+        "surfaced": 56,
+        "slots": 190,
+        "filled": 190,
+        "missed": []
+      },
+      {
+        "title": "Aṣṭāṅganighaṇṭu",
+        "available": 6,
+        "surfaced": 6,
+        "slots": 6,
+        "filled": 6,
+        "missed": []
+      },
+      {
+        "title": "Bhāvaprakāśa",
+        "available": 33,
+        "surfaced": 33,
+        "slots": 68,
+        "filled": 68,
+        "missed": []
+      },
+      {
+        "title": "Dhanvantarinighaṇṭu",
+        "available": 17,
+        "surfaced": 17,
+        "slots": 23,
+        "filled": 23,
+        "missed": []
+      },
+      {
+        "title": "Kaiyadevanighaṇṭu",
+        "available": 20,
+        "surfaced": 20,
+        "slots": 20,
+        "filled": 20,
+        "missed": []
+      },
+      {
+        "title": "Madanapālanighaṇṭu",
+        "available": 11,
+        "surfaced": 11,
+        "slots": 15,
+        "filled": 15,
+        "missed": []
+      },
+      {
+        "title": "Rājanighaṇṭu",
+        "available": 37,
+        "surfaced": 37,
+        "slots": 82,
+        "filled": 82,
+        "missed": []
+      },
+      {
+        "title": "Yogaratnākara",
+        "available": 4,
+        "surfaced": 4,
+        "slots": 4,
+        "filled": 4,
+        "missed": []
+      },
+      {
+        "title": "Āyurvedadīpikā",
+        "available": 6,
+        "surfaced": 6,
+        "slots": 11,
+        "filled": 11,
+        "missed": []
+      },
+      {
+        "title": "Śārṅgadharasaṃhitā",
+        "available": 33,
+        "surfaced": 33,
+        "slots": 41,
+        "filled": 41,
+        "missed": []
+      },
+      {
+        "title": "Śārṅgadharasaṃhitādīpikā",
+        "available": 37,
+        "surfaced": 37,
+        "slots": 97,
+        "filled": 97,
+        "missed": []
+      },
+      {
+        "title": "Rasaratnasamuccaya",
+        "available": 39,
+        "surfaced": 39,
+        "slots": 123,
+        "filled": 123,
+        "missed": []
+      },
+      {
+        "title": "Rasendrasārasaṃgraha",
+        "available": 33,
+        "surfaced": 33,
+        "slots": 33,
+        "filled": 33,
+        "missed": []
+      },
+      {
+        "title": "Rasamañjarī",
+        "available": 37,
+        "surfaced": 37,
+        "slots": 92,
+        "filled": 92,
+        "missed": []
+      },
+      {
+        "title": "Rasahṛdayatantra",
+        "available": 17,
+        "surfaced": 17,
+        "slots": 44,
+        "filled": 44,
+        "missed": []
+      }
+    ]
+  }
+}

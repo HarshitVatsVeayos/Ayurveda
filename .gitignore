@@ -1,0 +1,15 @@
+node_modules/
+dist/
+functions/lib/
+.env*
+!.env.example
+functions/.secret.local
+.firebase/
+*.log
+ml/data/
+ml/output/
+__pycache__/
+.venv/
+
+test-results/
+playwright-report/
