@@ -32,7 +32,12 @@ for (const name of [
 }
 // An authenticated session alone grants neither practitioner nor knowledge publishing
 // privileges.
-for (const name of ["listPatients", "reviewAssessment", "manageKnowledge"]) {
+for (const name of [
+  "askAssistant",
+  "listPatients",
+  "reviewAssessment",
+  "manageKnowledge",
+]) {
   test(`${name} rejects an ordinary user`, async () => {
     await assert.rejects(
       endpoints[name].run({

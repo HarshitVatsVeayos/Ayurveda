@@ -151,11 +151,25 @@ try {
   // This explicit mode sends only research questions and public passages.
   // Never enable it implicitly when Ollama happens to be running.
   if (process.argv.includes("--live-medgemma")) {
-    const ask = (message) => owner.call("askAssistant", { message, book: 0 });
+    await adminAuth(privileged).setCustomUserClaims(reviewer.user.uid, {
+      practitioner: true,
+    });
+    await reviewer.user.getIdToken(true);
+    const reviewerProfile = {
+      ...emptyProfile,
+      name: "Reviewer",
+      age: 40,
+      consent: true,
+    };
+    await reviewer.call("saveProfile", reviewerProfile);
+    await assert.rejects(owner.call("askAssistant", { message: "sleep", book: 0 }), {
+      code: "functions/permission-denied",
+    });
+    const ask = (message) => reviewer.call("askAssistant", { message, book: 0 });
     await assert.rejects(ask("sleep"), {
       code: "functions/failed-precondition",
     });
-    await owner.call("saveProfile", { ...profile, medGemmaConsent: true });
+    await reviewer.call("saveProfile", { ...reviewerProfile, medGemmaConsent: true });
     assert.deepEqual((await ask("zzzzqqqq")).sources, []);
     // Report transport and evidence provenance separately from semantic
     // accuracy. The fixed questions contain no patient information.
@@ -195,7 +209,7 @@ try {
         console.log(source.id, source.quotes);
     }
     console.table(observations);
-    await owner.call("saveProfile", profile);
+    await reviewer.call("saveProfile", reviewerProfile);
     await assert.rejects(ask("sleep"), {
       code: "functions/failed-precondition",
     });
@@ -329,10 +343,11 @@ try {
   });
   await assert.rejects(
     owner.call("askAssistant", { message: "sleep", book: 0 }),
-    { code: "functions/failed-precondition" },
+    { code: "functions/permission-denied" },
   );
   const exportedAfterWithdraw = await owner.call("exportData");
   assert.equal(exportedAfterWithdraw.profile.consent, false);
+  assert.equal(exportedAfterWithdraw.profile.practitionerId, "");
   assert.ok(
     exportedAfterWithdraw.consents.some(
       (c) =>
@@ -340,6 +355,14 @@ try {
         c.action === "withdrawn" &&
         typeof c.recordedAt === "string" &&
         c.noticeVersion === "dpdpa-storage-v1",
+    ),
+  );
+  assert.ok(
+    exportedAfterWithdraw.consents.some(
+      (c) =>
+        c.purpose === "practitioner_sharing" &&
+        c.action === "withdrawn" &&
+        c.noticeVersion === "dpdpa-sharing-v1",
     ),
   );
   const item = {
@@ -485,7 +508,21 @@ try {
   const assessA = await patientA.call("submitAssessment", answers);
   const assessB = await patientB.call("submitAssessment", answers);
 
-  // Unpaid clinic is blocked for practitioners and linked patients.
+  await pracA.call("saveProfile", {
+    ...emptyProfile,
+    name: "Practitioner A",
+    age: 35,
+    consent: true,
+    medGemmaConsent: true,
+  });
+  await pracB.call("saveProfile", {
+    ...emptyProfile,
+    name: "Practitioner B",
+    age: 36,
+    consent: true,
+    medGemmaConsent: true,
+  });
+  // Unpaid clinic is blocked for practitioners; patients get permission-denied.
   await assert.rejects(pracA.call("listPatients"), {
     code: "functions/failed-precondition",
   });
@@ -499,8 +536,12 @@ try {
     { code: "functions/failed-precondition" },
   );
   await assert.rejects(
-    patientA.call("askAssistant", { message: "sleep", book: 0 }),
+    pracA.call("askAssistant", { message: "sleep", book: 0 }),
     { code: "functions/failed-precondition" },
+  );
+  await assert.rejects(
+    patientA.call("askAssistant", { message: "sleep", book: 0 }),
+    { code: "functions/permission-denied" },
   );
 
   // Tampered payment signature (callable & webhook) must not activate the clinic plan.
@@ -581,8 +622,12 @@ try {
     { code: "functions/failed-precondition" },
   );
   await assert.rejects(
-    patientA.call("askAssistant", { message: "sleep", book: 0 }),
+    pracA.call("askAssistant", { message: "sleep", book: 0 }),
     { code: "functions/failed-precondition" },
+  );
+  await assert.rejects(
+    patientA.call("askAssistant", { message: "sleep", book: 0 }),
+    { code: "functions/permission-denied" },
   );
 
   // Activate both clinics and verify strict cross-clinic patient isolation.
@@ -630,8 +675,33 @@ try {
     status: "Reviewed",
   });
 
-  // Withdrawn storage consent immediately blocks Clinic A practitioner access.
+  // Practitioner AI checks: active clinic with AI consent allowed (even without practitionerId);
+  // without AI consent denied; removed practitioner immediately denied; patient always denied.
+  assert.deepEqual(
+    (await pracA.call("askAssistant", { message: "zzzzqqqq", book: 0 })).sources,
+    [],
+  );
+  await pracA.call("withdrawConsent", { purpose: "medgemma" });
+  await assert.rejects(
+    pracA.call("askAssistant", { message: "sleep", book: 0 }),
+    { code: "functions/failed-precondition" },
+  );
+  await adminB.call("manageClinicMember", {
+    action: "remove",
+    uid: pracB.user.uid,
+  });
+  await assert.rejects(
+    pracB.call("askAssistant", { message: "sleep", book: 0 }),
+    { code: "functions/permission-denied" },
+  );
+
+  // Withdrawn storage consent immediately blocks Clinic A practitioner access and clears practitionerId.
   await patientA.call("withdrawConsent", { purpose: "storage" });
+  const patientAProfile = (
+    await backend.doc("users/" + patientA.user.uid).get()
+  ).data().profile;
+  assert.equal(patientAProfile.consent, false);
+  assert.equal(patientAProfile.practitionerId, "");
   assert.deepEqual(await pracA.call("listPatients"), []);
   await assert.rejects(
     pracA.call("reviewAssessment", {
@@ -644,7 +714,17 @@ try {
   );
   await assert.rejects(
     patientA.call("askAssistant", { message: "sleep", book: 0 }),
-    { code: "functions/failed-precondition" },
+    { code: "functions/permission-denied" },
+  );
+
+  // Finding 4: active clinic_admin cannot delete account; practitioner delete removes members/{uid}.
+  await assert.rejects(adminA.call("deleteAccount"), {
+    code: "functions/failed-precondition",
+  });
+  await pracA.call("deleteAccount");
+  assert.equal(
+    (await backend.doc("members/" + pracA.user.uid).get()).exists,
+    false,
   );
   console.log(
     "Two-clinic isolation, role lock, unpaid/expired blocks, tampered payment and consent withdrawal passed",

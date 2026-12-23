@@ -116,7 +116,6 @@ function TrainingEvidence({ record }: { record: Assessment }) {
   );
 }
 
-const assistantAvailable = configured;
 // A provider migration must never transfer the previous provider's consent.
 const provider = localWorkspace ? "MedGemma" : "Amazon Bedrock";
 const consentField = localWorkspace ? "medGemmaConsent" : "bedrockConsent";
@@ -317,7 +316,7 @@ function friendlyError(e: unknown, currentPage: string) {
     if (currentPage === "Practitioner")
       return "Your clinic plan is inactive or expired. Ask your clinic admin to activate or renew the plan in Clinic & billing.";
     if (currentPage === "AI companion")
-      return "AI companion requires a linked practitioner whose clinic has an active plan. Turn off AI above to search the local reference library, or update your practitioner ID in Profile & settings.";
+      return "AI companion requires an active clinic plan. Ask your clinic admin to activate or renew the plan in Clinic & billing, or turn off AI above to search the local reference library.";
   }
   return msg;
 }
@@ -361,6 +360,8 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [legacy, setLegacy] = useState(false);
   const [useAssistant, setUseAssistant] = useState(false);
+  const assistantAvailable = configured && roles.includes("practitioner");
+  const aiEnabled = assistantAvailable && useAssistant;
   const [book, setBook] = useState("");
   const [resume, setResume] = useState("");
   const [draftReady, setDraftReady] = useState(!configured);
@@ -575,11 +576,11 @@ export default function App() {
   // Search locally by default, even with Firebase configured. Sending a question requires explicit opt-in.
   async function chat(text = message) {
     if (!text.trim() || busy) return;
-    if (useAssistant && !user) {
+    if (aiEnabled && !user) {
       setAccount(true);
       return;
     }
-    if (useAssistant && !profile[consentField]) {
+    if (aiEnabled && !profile[consentField]) {
       setResume("AI companion");
       go("Profile & settings");
       setNotice(
@@ -594,7 +595,7 @@ export default function App() {
     setMessage("");
     setMessages((m) => [...m, { role: "user", text }]);
     await run(async () => {
-      if (!useAssistant) {
+      if (!aiEnabled) {
         const terms = text
           .toLowerCase()
           .split(/\W+/)
@@ -1367,12 +1368,12 @@ export default function App() {
                 </span>
                 <div>
                   <h3>
-                    {useAssistant
+                    {aiEnabled
                       ? "Meet your Ayurveda companion"
                       : "Ayurveda reference library"}
                   </h3>
                   <p>
-                    {useAssistant
+                    {aiEnabled
                       ? (localWorkspace
                           ? "MedGemma 1.5"
                           : "Amazon Bedrock · Gemma 3 12B") +
@@ -1455,7 +1456,7 @@ export default function App() {
                     <small>
                       {m.role === "user"
                         ? "YOU"
-                        : useAssistant
+                        : aiEnabled
                           ? "VEAYOS COMPANION"
                           : "REFERENCE RESULTS"}
                     </small>
@@ -1549,7 +1550,7 @@ export default function App() {
                 ))}
                 {busy && (
                   <p role="status">
-                    {useAssistant
+                    {aiEnabled
                       ? provider +
                         " is reviewing the references. The first reply may take longer."
                       : "Looking through the references…"}
@@ -1578,7 +1579,7 @@ export default function App() {
                 </button>
               </form>
               <p className="chat-disclaimer">
-                {useAssistant
+                {aiEnabled
                   ? provider +
                     " receives one question at a time. Quotes are checked against the source. Interpretations may be wrong. Do not use them for treatment decisions."
                   : "Search runs locally. Only matching reference excerpts are shown."}
@@ -1926,6 +1927,7 @@ export default function App() {
                     consent stops assessment writes, practitioner sharing, and
                     AI use while keeping export and deletion available.
                   </p>
+                  <p>Privacy and grievance contact: contact@veayos.com</p>
                   <div className="clinic-members">
                     <div className="clinic-row">
                       <div>
@@ -2390,6 +2392,7 @@ export default function App() {
               <Sprout size={16} />
               VEAYOS · Smarter care. Better outcomes.
             </span>
+            <span>Privacy and grievance contact: contact@veayos.com</span>
             <span>Educational prototype · Not a medical diagnosis</span>
           </footer>
         </div>

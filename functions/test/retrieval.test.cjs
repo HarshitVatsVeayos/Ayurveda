@@ -55,7 +55,7 @@ const db = require("firebase-admin/firestore").getFirestore();
 db.doc = (path) => ({
   get: async () => ({
     data: () =>
-      path === "members/prac-1"
+      path === "members/test"
         ? { clinicId: "clinic-1", role: "practitioner" }
         : path === "clinics/clinic-1"
           ? {
@@ -69,7 +69,6 @@ db.doc = (path) => ({
             ? {
                 profile: {
                   name: "PRIVATE_PROFILE",
-                  practitionerId: "prac-1",
                   consent: true,
                   aiConsent: true,
                   medGemmaConsent,
@@ -85,7 +84,14 @@ db.collection = () => ({
 });
 test("consent, retrieval, MedGemma context isolation and citation gating", async () => {
   const ask = (message) =>
-    askAssistant.run({ auth: { uid: "test" }, data: { message, book: 0 } });
+    askAssistant.run({
+      auth: { uid: "test", token: { practitioner: true } },
+      data: { message, book: 0 },
+    });
+  await assert.rejects(
+    askAssistant.run({ auth: { uid: "patient", token: {} }, data: { message: "sleep", book: 0 } }),
+    (e) => e.code === "permission-denied",
+  );
   await assert.rejects(ask("sleep"), (e) => e.code === "failed-precondition");
   medGemmaConsent = true;
   assert.equal((await ask("zzzzqqqq")).sources.length, 0);
@@ -98,7 +104,7 @@ test("consent, retrieval, MedGemma context isolation and citation gating", async
   assert.ok(result.sources[0].text.includes(result.sources[0].quotes[0]));
   assert.match((await ask("sleep")).text, /No verifiable citation/);
   const annotated = await askAssistant.run({
-    auth: { uid: "test" },
+    auth: { uid: "test", token: { practitioner: true } },
     data: { message: "digestion" },
   });
   assert.equal(annotated.sources[0].evidence[0].gloss, "digestion");

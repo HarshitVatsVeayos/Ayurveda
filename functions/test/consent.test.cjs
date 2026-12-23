@@ -156,9 +156,14 @@ test("saveProfile and withdrawConsent log immutable events and storage withdrawa
   const allConsents = [...store.entries()]
     .filter(([k]) => k.startsWith("users/u1/consents/"))
     .map(([, v]) => v);
-  assert.equal(allConsents.length, 4);
-  assert.equal(allConsents[3].purpose, "storage");
-  assert.equal(allConsents[3].action, "withdrawn");
+  assert.equal(allConsents.length, 5);
+  assert.deepEqual(
+    allConsents.slice(3).map((e) => [e.purpose, e.action]),
+    [
+      ["storage", "withdrawn"],
+      ["practitioner_sharing", "withdrawn"],
+    ],
+  );
 
   // Practitioner access and AI use are immediately blocked.
   const patients = await listPatients.run({
@@ -182,14 +187,42 @@ test("saveProfile and withdrawConsent log immutable events and storage withdrawa
 
   await assert.rejects(
     askAssistant.run({
-      auth: { uid: "u1" },
+      auth: { uid: "u1", token: {} },
+      data: { message: "sleep" },
+    }),
+    (e) => e.code === "permission-denied",
+  );
+
+  // Practitioner whose own storage consent is withdrawn is also blocked from askAssistant.
+  await saveProfile.run({
+    auth: { uid: "prac-1" },
+    data: {
+      name: "Practitioner",
+      age: 35,
+      diet: "Vegetarian",
+      allergies: "",
+      history: "",
+      practitionerId: "",
+      consent: true,
+      medGemmaConsent: true,
+      bedrockConsent: false,
+    },
+  });
+  await withdrawConsent.run({
+    auth: { uid: "prac-1" },
+    data: { purpose: "storage" },
+  });
+  await assert.rejects(
+    askAssistant.run({
+      auth: { uid: "prac-1", token: { practitioner: true } },
       data: { message: "sleep" },
     }),
     (e) => e.code === "failed-precondition",
   );
 
-  // Data export still works after storage consent withdrawal.
+  // Data export still works after storage consent withdrawal and clears practitionerId.
   const exported = await exportData.run({ auth: { uid: "u1" }, data: {} });
   assert.equal(exported.profile.consent, false);
-  assert.equal(exported.consents.length, 4);
+  assert.equal(exported.profile.practitionerId, "");
+  assert.equal(exported.consents.length, 5);
 });

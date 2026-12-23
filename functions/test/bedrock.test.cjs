@@ -14,7 +14,6 @@ const db = require("firebase-admin/firestore").getFirestore();
 const profile = {
   name: "PRIVATE_NAME",
   history: "PRIVATE_HISTORY",
-  practitionerId: "prac-1",
   consent: true,
   medGemmaConsent: true,
 };
@@ -33,7 +32,7 @@ const counters = new Map();
 db.doc = (path) => ({
   path,
   get: async () =>
-    path === "members/prac-1"
+    path === "members/private-uid"
       ? snap(activeMember)
       : path === "clinics/clinic-1"
         ? snap(activeClinic)
@@ -54,7 +53,7 @@ db.runTransaction = async (work) =>
 // before STS or inference is reached.
 const ask = (provider = "bedrock") =>
   askAssistant.run({
-    auth: { uid: "private-uid" },
+    auth: { uid: "private-uid", token: { practitioner: true } },
     data: { message: "sleep", book: 0, provider },
   });
 test("only fresh consent allows bounded regional inference with short-lived credentials", async () => {

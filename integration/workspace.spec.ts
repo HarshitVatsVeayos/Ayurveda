@@ -152,21 +152,38 @@ test("keyless patient assessment, sharing, review, weekly menu and revocation", 
   await practitioner.getByLabel("Approved for retrieval").check();
   await button(practitioner, "Save reference").click();
   await expect(practitioner.getByText("Reference saved.")).toBeVisible();
-  await button(page, "AI companion").click();
+  // Non-practitioner patients see only the local Reference library (no AI companion).
+  await expect(button(page, "AI companion")).toHaveCount(0);
+  await button(page, "Reference library").click();
+  await expect(
+    page.getByLabel("Send questions to MedGemma", { exact: false }),
+  ).toHaveCount(0);
   await page.getByLabel("Your question").fill("zzzlocalproof");
   await button(page, "Send question").click();
   await expect(page.locator(".sources a")).toContainText("Local reference");
-  // No model is contacted for an empty search, even after opt-in.
-  await page.getByLabel("Send questions to MedGemma", { exact: false }).check();
-  await page.getByLabel("Your question").fill("zzzzqqqq");
-  await button(page, "Send question").click();
-  const consent = page.locator("[name=medGemmaConsent]");
+  // Practitioners see the AI companion; no model is contacted for an empty search after opt-in.
+  await button(practitioner, "Profile & settings").click();
+  await practitioner.getByLabel("Name", { exact: true }).fill("Dr Reviewer");
+  await practitioner.getByLabel("Age", { exact: true }).fill("40");
+  await practitioner.locator("[name=consent]").check();
+  await button(practitioner, "Save profile").click();
+  await expect(practitioner.getByText("Profile saved.")).toBeVisible();
+  await button(practitioner, "AI companion").click();
+  await practitioner
+    .getByLabel("Send questions to MedGemma", { exact: false })
+    .check();
+  await practitioner.getByLabel("Your question").fill("zzzzqqqq");
+  await button(practitioner, "Send question").click();
+  const consent = practitioner.locator("[name=medGemmaConsent]");
   await expect(consent).not.toBeChecked();
-  await page.locator("[name=practitionerId]").fill(id);
   await consent.check();
-  await button(page, "Save profile").click();
-  await expect(page.getByLabel("Your question")).toHaveValue("zzzzqqqq");
-  await button(page, "Send question").click();
-  await expect(page.getByText(/No matching passage found/)).toBeVisible();
+  await button(practitioner, "Save profile").click();
+  await expect(practitioner.getByLabel("Your question")).toHaveValue(
+    "zzzzqqqq",
+  );
+  await button(practitioner, "Send question").click();
+  await expect(
+    practitioner.getByText(/No matching passage found/),
+  ).toBeVisible();
   await practitioner.close();
 });

@@ -4,13 +4,15 @@ import {
   CONSENT_NOTICES,
   CONSENT_PURPOSES,
   consentTransitions,
+  type ConsentPurpose,
 } from "../../shared/consent";
 import { menuMatches, menuView } from "../../shared/menu";
 import { validDay } from "../../shared/followup";
 import {
   createClinicHandlers,
-  requireActiveClinicForPatient,
+  handleClinicOnAccountDelete,
   requireActiveClinicForPractitioner,
+  requireActiveClinicForPractitionerTx,
 } from "./clinic";
 import { assessBpi, isBpi, questionsFor } from "../../shared/bpi";
 import { askMedGemma } from "./grounding";
@@ -135,6 +137,7 @@ export const saveProfile = onCall(options, async (r) => {
   const id = uid(r);
   await limit(id, "write", 20);
   const p = parse(profileSchema, r.data);
+  if (!p.consent) p.practitionerId = "";
   const ref = db.doc(`users/${id}`);
   await db.runTransaction(async (tx) => {
     const prev = (await tx.get(ref)).data()?.profile;
@@ -174,23 +177,34 @@ export const withdrawConsent = onCall(options, async (r) => {
     if (!prev)
       throw new HttpsError("failed-precondition", "Save your profile first.");
     const patch: Record<string, unknown> = {};
-    if (purpose === "storage" && prev.consent === true)
+    const events: ConsentPurpose[] = [];
+    if (purpose === "storage" && prev.consent === true) {
       patch["profile.consent"] = false;
-    else if (purpose === "practitioner_sharing" && prev.practitionerId)
+      events.push("storage");
+      if (prev.practitionerId) {
+        patch["profile.practitionerId"] = "";
+        events.push("practitioner_sharing");
+      }
+    } else if (purpose === "practitioner_sharing" && prev.practitionerId) {
       patch["profile.practitionerId"] = "";
-    else if (purpose === "medgemma" && prev.medGemmaConsent === true)
+      events.push("practitioner_sharing");
+    } else if (purpose === "medgemma" && prev.medGemmaConsent === true) {
       patch["profile.medGemmaConsent"] = false;
-    else if (purpose === "bedrock" && prev.bedrockConsent === true)
+      events.push("medgemma");
+    } else if (purpose === "bedrock" && prev.bedrockConsent === true) {
       patch["profile.bedrockConsent"] = false;
-    else return;
+      events.push("bedrock");
+    } else return;
     patch.updatedAt = new Date().toISOString();
     tx.update(ref, patch);
-    tx.create(ref.collection("consents").doc(), {
-      purpose,
-      action: "withdrawn",
-      noticeVersion: CONSENT_NOTICES[purpose].version,
-      recordedAt: FieldValue.serverTimestamp(),
-    });
+    for (const withdrawnPurpose of events) {
+      tx.create(ref.collection("consents").doc(), {
+        purpose: withdrawnPurpose,
+        action: "withdrawn",
+        noticeVersion: CONSENT_NOTICES[withdrawnPurpose].version,
+        recordedAt: FieldValue.serverTimestamp(),
+      });
+    }
   });
   return { ok: true };
 });
@@ -333,7 +347,9 @@ export const askAssistant = onCall(
     timeoutSeconds: localInference ? 180 : 30,
   },
   async (r) => {
+    role(r, "practitioner");
     const id = uid(r);
+    await requireActiveClinicForPractitioner(db, id);
     const p = await profile(id);
     if (
       // Require both persisted consent and an explicit provider choice in cloud mode.
@@ -348,7 +364,6 @@ export const askAssistant = onCall(
           ? "Enable MedGemma consent in your profile first."
           : "Enable Amazon Bedrock consent in your profile first.",
       );
-    await requireActiveClinicForPatient(db, p.practitionerId);
     await limit(id, "chat", 6);
     const { message, book } = parse(
       z.object({
@@ -439,6 +454,7 @@ export const listPatients = onCall(options, async (r) => {
   const users = await db
     .collection("users")
     .where("profile.practitionerId", "==", uid(r))
+    .where("profile.consent", "==", true)
     .limit(100)
     .get();
   return Promise.all(
@@ -460,7 +476,6 @@ export const listPatients = onCall(options, async (r) => {
 // Recheck patient sharing inside the transaction so revocation conflicts with concurrent review.
 export const reviewAssessment = onCall(options, async (r) => {
   role(r, "practitioner");
-  await requireActiveClinicForPractitioner(db, uid(r));
   const data = parse(
     z.object({
       patientId: z.string().regex(/^[\w-]+$/),
@@ -489,6 +504,7 @@ export const reviewAssessment = onCall(options, async (r) => {
     `users/${data.patientId}/assessments/${data.assessmentId}`,
   );
   await db.runTransaction(async (tx) => {
+    await requireActiveClinicForPractitionerTx(tx, db, uid(r));
     const patient = await tx.get(db.doc(`users/${data.patientId}`));
     const assessment = await tx.get(ref);
     if (
@@ -591,6 +607,7 @@ export const deleteAccount = onCall(options, async (r) => {
       "failed-precondition",
       "Sign out and sign in again before deleting your account.",
     );
+  await handleClinicOnAccountDelete(db, id);
   await db.recursiveDelete(db.doc(`users/${id}`));
   await getAuth().deleteUser(id);
   return { ok: true };

@@ -1,5 +1,9 @@
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import {
+  getFirestore,
+  type Firestore,
+  type Transaction,
+} from "firebase-admin/firestore";
 import {
   onCall,
   onRequest,
@@ -77,13 +81,10 @@ async function mergePractitionerClaim(targetUid: string, enabled: boolean) {
   });
 }
 
-// Verify clinic membership and active plan directly from Firestore so removed
-// practitioners lose access immediately without waiting for token expiry.
-export async function requireActiveClinicForPractitioner(
-  db: Firestore,
-  practitionerUid: string,
+function verifyMemberAndClinic(
+  member: FirebaseFirestore.DocumentData | undefined,
+  clinic: FirebaseFirestore.DocumentData | undefined,
 ) {
-  const member = (await db.doc(`members/${practitionerUid}`).get()).data();
   if (
     !member ||
     (member.role !== "clinic_admin" && member.role !== "practitioner") ||
@@ -94,7 +95,6 @@ export async function requireActiveClinicForPractitioner(
       "permission-denied",
       "A clinic practitioner membership is required.",
     );
-  const clinic = (await db.doc(`clinics/${member.clinicId}`).get()).data();
   if (!isClinicPlanActive(clinic))
     throw new HttpsError(
       "failed-precondition",
@@ -103,32 +103,35 @@ export async function requireActiveClinicForPractitioner(
   return { clinicId: member.clinicId, role: member.role as ClinicRole };
 }
 
-export async function requireActiveClinicForPatient(
+// Verify clinic membership and active plan directly from Firestore so removed
+// practitioners lose access immediately without waiting for token expiry.
+export async function requireActiveClinicForPractitioner(
   db: Firestore,
-  practitionerId: string | undefined,
+  practitionerUid: string,
 ) {
-  if (!practitionerId)
-    throw new HttpsError(
-      "failed-precondition",
-      "Link a practitioner from an active clinic in your profile first.",
-    );
-  const member = (await db.doc(`members/${practitionerId}`).get()).data();
-  if (
-    !member ||
-    (member.role !== "clinic_admin" && member.role !== "practitioner") ||
-    typeof member.clinicId !== "string" ||
-    !member.clinicId
-  )
-    throw new HttpsError(
-      "failed-precondition",
-      "Linked practitioner does not belong to an active clinic.",
-    );
-  const clinic = (await db.doc(`clinics/${member.clinicId}`).get()).data();
-  if (!isClinicPlanActive(clinic))
-    throw new HttpsError(
-      "failed-precondition",
-      "The linked clinic plan is not active.",
-    );
+  const member = (await db.doc(`members/${practitionerUid}`).get()).data();
+  const clinic =
+    typeof member?.clinicId === "string" && member.clinicId
+      ? (await db.doc(`clinics/${member.clinicId}`).get()).data()
+      : undefined;
+  return verifyMemberAndClinic(member, clinic);
+}
+
+// Transactional variant for write operations so membership/plan checks cannot race
+// with concurrent removal or expiry.
+export async function requireActiveClinicForPractitionerTx(
+  tx: Transaction,
+  db: Firestore,
+  practitionerUid: string,
+) {
+  const member = (
+    await tx.get(db.doc(`members/${practitionerUid}`))
+  ).data();
+  const clinic =
+    typeof member?.clinicId === "string" && member.clinicId
+      ? (await tx.get(db.doc(`clinics/${member.clinicId}`))).data()
+      : undefined;
+  return verifyMemberAndClinic(member, clinic);
 }
 
 export async function activateClinicPlan(
@@ -137,38 +140,77 @@ export async function activateClinicPlan(
   paymentId: string,
   expectedAmount?: number,
   expectedCurrency?: string,
+  reconcileClinicId?: string,
 ) {
   const paymentRef = db.doc(`payments/${orderId}`);
   return db.runTransaction(async (tx) => {
     const paymentSnap = await tx.get(paymentRef);
     const payment = paymentSnap.data();
-    if (!paymentSnap.exists || !payment)
+    const clinicId = paymentSnap.exists && payment
+      ? String(payment.clinicId)
+      : reconcileClinicId;
+    if (!clinicId)
       return { outcome: "not_found" as const, validUntil: "" };
 
-    const clinicRef = db.doc(`clinics/${payment.clinicId}`);
+    const clinicRef = db.doc(`clinics/${clinicId}`);
     const clinicSnap = await tx.get(clinicRef);
     const clinic = clinicSnap.data();
     if (!clinicSnap.exists || !clinic)
       return { outcome: "not_found" as const, validUntil: "" };
 
-    if (payment.status === "paid")
+    if (paymentSnap.exists && payment?.status === "paid")
       return {
         outcome: "already_paid" as const,
         validUntil: String(clinic.validUntil ?? ""),
       };
 
     if (
-      payment.amountPaise !== CLINIC_PLAN_AMOUNT_PAISE ||
-      payment.currency !== CLINIC_PLAN_CURRENCY ||
+      (paymentSnap.exists &&
+        (payment?.amountPaise !== CLINIC_PLAN_AMOUNT_PAISE ||
+          payment?.currency !== CLINIC_PLAN_CURRENCY)) ||
       (expectedAmount !== undefined && expectedAmount !== CLINIC_PLAN_AMOUNT_PAISE) ||
       (expectedCurrency !== undefined && expectedCurrency !== CLINIC_PLAN_CURRENCY)
     )
       return { outcome: "mismatch" as const, validUntil: "" };
 
     const nextValidUntil = extendValidUntil(clinic.planStatus, clinic.validUntil);
-    tx.update(paymentRef, { status: "paid", paymentId });
+    if (paymentSnap.exists) {
+      tx.update(paymentRef, { status: "paid", paymentId });
+    } else {
+      tx.create(paymentRef, {
+        clinicId,
+        amountPaise: CLINIC_PLAN_AMOUNT_PAISE,
+        currency: CLINIC_PLAN_CURRENCY,
+        status: "paid",
+        paymentId,
+        createdAt: new Date().toISOString(),
+      });
+    }
     tx.update(clinicRef, { planStatus: "active", validUntil: nextValidUntil });
     return { outcome: "activated" as const, validUntil: nextValidUntil };
+  });
+}
+
+// Block account deletion for an active clinic admin; clean up practitioner membership
+// so deleted practitioners do not permanently consume a clinic seat.
+export async function handleClinicOnAccountDelete(
+  db: Firestore,
+  callerUid: string,
+) {
+  const memberRef = db.doc(`members/${callerUid}`);
+  await db.runTransaction(async (tx) => {
+    const memberSnap = await tx.get(memberRef);
+    const member = memberSnap.data();
+    if (!memberSnap.exists || !member) return;
+    if (member.role === "clinic_admin" && typeof member.clinicId === "string") {
+      const clinic = (await tx.get(db.doc(`clinics/${member.clinicId}`))).data();
+      if (isClinicPlanActive(clinic))
+        throw new HttpsError(
+          "failed-precondition",
+          "Cannot delete account while administering an active clinic.",
+        );
+    }
+    tx.delete(memberRef);
   });
 }
 
@@ -178,15 +220,38 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
     await limit(id, "write", 20);
     const { name } = parse(clinicNameSchema, r.data);
     const db = getFirestore();
+    const user = await getAuth().getUser(id);
     const createdAt = new Date().toISOString();
     const clinicRef = db.collection("clinics").doc();
     const memberRef = db.doc(`members/${id}`);
-    await db.runTransaction(async (tx) => {
-      if ((await tx.get(memberRef)).exists)
+    const existingClinic = await db.runTransaction(async (tx) => {
+      const existingSnap = await tx.get(memberRef);
+      const existing = existingSnap.data();
+      if (existingSnap.exists) {
+        if (
+          existing?.role === "clinic_admin" &&
+          typeof existing.clinicId === "string" &&
+          user.customClaims?.practitioner !== true
+        ) {
+          const clinic = (
+            await tx.get(db.doc(`clinics/${existing.clinicId}`))
+          ).data();
+          if (clinic && clinic.adminUid === id) {
+            return {
+              clinicId: existing.clinicId,
+              name: String(clinic.name),
+              adminUid: id,
+              planStatus: String(clinic.planStatus),
+              validUntil: String(clinic.validUntil ?? ""),
+              createdAt: String(clinic.createdAt ?? ""),
+            };
+          }
+        }
         throw new HttpsError(
           "failed-precondition",
           "Account already belongs to a clinic.",
         );
+      }
       tx.create(clinicRef, {
         name,
         adminUid: id,
@@ -198,16 +263,19 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
         clinicId: clinicRef.id,
         role: "clinic_admin",
       });
+      return null;
     });
     await mergePractitionerClaim(id, true);
-    return {
-      clinicId: clinicRef.id,
-      name,
-      adminUid: id,
-      planStatus: "inactive",
-      validUntil: "",
-      createdAt,
-    };
+    return (
+      existingClinic ?? {
+        clinicId: clinicRef.id,
+        name,
+        adminUid: id,
+        planStatus: "inactive",
+        validUntil: "",
+        createdAt,
+      }
+    );
   });
 
   const getClinicOverview = onCall(options, async (r) => {
@@ -347,7 +415,7 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
           "Order belongs to a different clinic.",
         );
 
-      readTestKeyId();
+      const keyId = readTestKeyId();
       const keySecret = readKeySecret();
       if (
         !verifyRazorpayPaymentSignature(orderId, paymentId, signature, keySecret)
@@ -357,7 +425,46 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
           "Payment verification failed.",
         );
 
-      const activation = await activateClinicPlan(db, orderId, paymentId);
+      const paymentResp = await fetch(
+        `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`,
+        {
+          method: "GET",
+          headers: {
+            Authorization:
+              "Basic " + Buffer.from(keyId + ":" + keySecret).toString("base64"),
+          },
+          redirect: "error",
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      if (!paymentResp.ok)
+        throw new HttpsError("unavailable", "Unable to verify payment status.");
+      const rzpPayment = (await paymentResp.json()) as {
+        id?: unknown;
+        order_id?: unknown;
+        status?: unknown;
+        amount?: unknown;
+        currency?: unknown;
+      };
+      if (
+        rzpPayment?.id !== paymentId ||
+        rzpPayment?.order_id !== orderId ||
+        rzpPayment?.status !== "captured" ||
+        rzpPayment?.amount !== CLINIC_PLAN_AMOUNT_PAISE ||
+        rzpPayment?.currency !== CLINIC_PLAN_CURRENCY
+      )
+        throw new HttpsError(
+          "failed-precondition",
+          "Payment has not been captured.",
+        );
+
+      const activation = await activateClinicPlan(
+        db,
+        orderId,
+        paymentId,
+        rzpPayment.amount,
+        rzpPayment.currency,
+      );
       if (activation.outcome === "not_found" || activation.outcome === "mismatch")
         throw new HttpsError("failed-precondition", "Unable to activate plan.");
       return {
@@ -437,7 +544,7 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
     {
       region: options.region,
       maxInstances: 5,
-      secrets: [razorpayKeyId, razorpayWebhookSecret],
+      secrets: [razorpayKeyId, razorpayKeySecret, razorpayWebhookSecret],
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -493,19 +600,67 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
       const entity = body?.payload?.payment?.entity;
       if (
         typeof entity?.order_id !== "string" ||
-        typeof entity?.id !== "string"
+        typeof entity?.id !== "string" ||
+        entity.amount !== CLINIC_PLAN_AMOUNT_PAISE ||
+        entity.currency !== CLINIC_PLAN_CURRENCY
       ) {
-        res.status(200).json({ ok: true, ignored: true });
+        res.status(400).json({ error: "Invalid payment amount or currency." });
         return;
       }
 
       try {
+        const db = getFirestore();
+        let reconcileClinicId: string | undefined;
+        const existingPayment = await db.doc(`payments/${entity.order_id}`).get();
+        if (!existingPayment.exists) {
+          const keyId = readTestKeyId();
+          const keySecret = readKeySecret();
+          const orderResp = await fetch(
+            `https://api.razorpay.com/v1/orders/${encodeURIComponent(entity.order_id)}`,
+            {
+              method: "GET",
+              headers: {
+                Authorization:
+                  "Basic " +
+                  Buffer.from(keyId + ":" + keySecret).toString("base64"),
+              },
+              redirect: "error",
+              signal: AbortSignal.timeout(15000),
+            },
+          );
+          if (orderResp.status === 404 || orderResp.status === 400) {
+            res.status(200).json({ ok: true });
+            return;
+          }
+          if (!orderResp.ok) {
+            res.status(500).json({ error: "Temporary failure." });
+            return;
+          }
+          const order = (await orderResp.json()) as {
+            id?: unknown;
+            amount?: unknown;
+            currency?: unknown;
+            notes?: { clinicId?: unknown };
+          };
+          if (
+            order?.id !== entity.order_id ||
+            order?.amount !== CLINIC_PLAN_AMOUNT_PAISE ||
+            order?.currency !== CLINIC_PLAN_CURRENCY ||
+            typeof order?.notes?.clinicId !== "string" ||
+            !/^[A-Za-z0-9_-]{1,128}$/.test(order.notes.clinicId)
+          ) {
+            res.status(200).json({ ok: true });
+            return;
+          }
+          reconcileClinicId = order.notes.clinicId;
+        }
         await activateClinicPlan(
-          getFirestore(),
+          db,
           entity.order_id,
           entity.id,
-          typeof entity.amount === "number" ? entity.amount : undefined,
-          typeof entity.currency === "string" ? entity.currency : undefined,
+          entity.amount,
+          entity.currency,
+          reconcileClinicId,
         );
         res.status(200).json({ ok: true });
       } catch {

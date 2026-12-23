@@ -114,17 +114,24 @@ test("clinic callables, Razorpay checkout/webhook idempotency, member cap and pl
     manageClinicMember,
     razorpayWebhook,
     listPatients,
+    reviewAssessment,
     askAssistant,
+    deleteAccount,
   } = require("../lib/functions/src/index.js");
 
   const firebaseAuth = require("firebase-admin/auth");
+  let simulateClaimFailure = false;
   const mockAuth = {
     getUser: async (u) => {
       if (!authUsers.has(u)) throw Object.assign(new Error("not found"), { code: "auth/user-not-found" });
       return { ...authUsers.get(u) };
     },
     setCustomUserClaims: async (u, claims) => {
+      if (simulateClaimFailure) throw Error("Transient Auth error");
       authUsers.get(u).customClaims = claims;
+    },
+    deleteUser: async (u) => {
+      authUsers.delete(u);
     },
   };
   firebaseAuth.getAuth = () => mockAuth;
@@ -166,6 +173,11 @@ test("clinic callables, Razorpay checkout/webhook idempotency, member cap and pl
     },
     set: async (val) => store.set(path, structuredClone(val)),
   });
+  db.recursiveDelete = async (ref) => {
+    for (const k of [...store.keys()]) {
+      if (k === ref.path || k.startsWith(ref.path + "/")) store.delete(k);
+    }
+  };
   db.collection = (col) => ({
     ...queryCollection(col),
     doc: () => {
@@ -185,7 +197,16 @@ test("clinic callables, Razorpay checkout/webhook idempotency, member cap and pl
     });
   };
 
-  // 1. Create clinic sets practitioner claim merged with existing admin claim
+  // 1. Create clinic retry-safety: if setCustomUserClaims fails on first try, retry succeeds;
+  // third call (after claim is set) rejects.
+  simulateClaimFailure = true;
+  await assert.rejects(
+    createClinic.run({
+      auth: { uid: "admin-1" },
+      data: { name: "  Veayos Wellness Clinic  " },
+    }),
+  );
+  simulateClaimFailure = false;
   const clinic = await createClinic.run({
     auth: { uid: "admin-1" },
     data: { name: "  Veayos Wellness Clinic  " },
@@ -196,6 +217,13 @@ test("clinic callables, Razorpay checkout/webhook idempotency, member cap and pl
     admin: true,
     practitioner: true,
   });
+  await assert.rejects(
+    createClinic.run({
+      auth: { uid: "admin-1" },
+      data: { name: "Second Clinic" },
+    }),
+    (e) => e.code === "failed-precondition",
+  );
 
   // 2. Inactive clinic blocks listPatients even for clinic_admin with practitioner claim
   await assert.rejects(
@@ -211,21 +239,45 @@ test("clinic callables, Razorpay checkout/webhook idempotency, member cap and pl
   );
   process.env.RAZORPAY_KEY_ID = "rzp_test_unit";
 
-  // 4. Create Razorpay order
+  // 4. Create Razorpay order & configure payment/order fetch mocks
   let orderCounter = 0;
+  let rzpPaymentStatus = "captured";
   globalThis.fetch = async (url, init) => {
-    assert.equal(url, "https://api.razorpay.com/v1/orders");
-    const body = JSON.parse(init.body);
-    assert.equal(body.amount, CLINIC_PLAN_AMOUNT_PAISE);
-    assert.equal(body.currency, CLINIC_PLAN_CURRENCY);
-    return Response.json({ id: `order_test${++orderCounter}` });
+    if (url === "https://api.razorpay.com/v1/orders") {
+      const body = JSON.parse(init.body);
+      assert.equal(body.amount, CLINIC_PLAN_AMOUNT_PAISE);
+      assert.equal(body.currency, CLINIC_PLAN_CURRENCY);
+      return Response.json({ id: `order_test${++orderCounter}` });
+    }
+    if (url.startsWith("https://api.razorpay.com/v1/payments/")) {
+      const pid = url.split("/").at(-1);
+      return Response.json({
+        id: pid,
+        order_id: "order_test1",
+        status: rzpPaymentStatus,
+        amount: CLINIC_PLAN_AMOUNT_PAISE,
+        currency: CLINIC_PLAN_CURRENCY,
+      });
+    }
+    if (url === "https://api.razorpay.com/v1/orders/order_missing_doc") {
+      return Response.json({
+        id: "order_missing_doc",
+        amount: CLINIC_PLAN_AMOUNT_PAISE,
+        currency: CLINIC_PLAN_CURRENCY,
+        notes: { clinicId: clinic.clinicId },
+      });
+    }
+    if (url.startsWith("https://api.razorpay.com/v1/orders/")) {
+      return new Response("Not found", { status: 404 });
+    }
+    throw Error("Unexpected URL " + url);
   };
   const order1 = await createClinicOrder.run({ auth: { uid: "admin-1" }, data: {} });
   assert.equal(order1.orderId, "order_test1");
   assert.equal(order1.amountPaise, 599900);
   assert.equal(order1.keyId, "rzp_test_unit");
 
-  // 5. Reject bad payment signature, then verify valid signature
+  // 5. Reject bad payment signature and uncaptured payment, then verify captured payment
   await assert.rejects(
     verifyClinicPayment.run({
       auth: { uid: "admin-1" },
@@ -236,6 +288,16 @@ test("clinic callables, Razorpay checkout/webhook idempotency, member cap and pl
   const sig1 = createHmac("sha256", keySecret)
     .update("order_test1|pay_test1")
     .digest("hex");
+  rzpPaymentStatus = "authorized";
+  await assert.rejects(
+    verifyClinicPayment.run({
+      auth: { uid: "admin-1" },
+      data: { orderId: "order_test1", paymentId: "pay_test1", signature: sig1 },
+    }),
+    (e) => e.code === "failed-precondition",
+  );
+  assert.equal(store.get(`clinics/${clinic.clinicId}`).planStatus, "inactive");
+  rzpPaymentStatus = "captured";
   const verified1 = await verifyClinicPayment.run({
     auth: { uid: "admin-1" },
     data: { orderId: "order_test1", paymentId: "pay_test1", signature: sig1 },
@@ -278,6 +340,25 @@ test("clinic callables, Razorpay checkout/webhook idempotency, member cap and pl
 
   assert.equal((await callWebhook("GET", "{}")).statusCode, 405);
   assert.equal((await callWebhook("POST", "{}", "deadbeef")).statusCode, 401);
+  // Reject missing/wrong amount or currency on payment.captured (Finding 2).
+  for (const badEntity of [
+    { id: "pay_x", order_id: "order_test1" },
+    { id: "pay_x", order_id: "order_test1", amount: 100, currency: "INR" },
+    { id: "pay_x", order_id: "order_test1", amount: 599900, currency: "USD" },
+  ]) {
+    assert.equal(
+      (
+        await callWebhook(
+          "POST",
+          JSON.stringify({
+            event: "payment.captured",
+            payload: { payment: { entity: badEntity } },
+          }),
+        )
+      ).statusCode,
+      400,
+    );
+  }
   assert.equal(
     (
       await callWebhook(
@@ -300,6 +381,32 @@ test("clinic callables, Razorpay checkout/webhook idempotency, member cap and pl
   assert.equal(dupWebhook.statusCode, 200);
   assert.equal(store.get(`clinics/${clinic.clinicId}`).validUntil, verified1.validUntil);
 
+  // Finding 3: signed webhook reconciles missing payments doc using Razorpay order notes.clinicId.
+  const reconciled = await callWebhook(
+    "POST",
+    JSON.stringify({
+      event: "payment.captured",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_reconciled",
+            order_id: "order_missing_doc",
+            amount: 599900,
+            currency: "INR",
+          },
+        },
+      },
+    }),
+  );
+  assert.equal(reconciled.statusCode, 200);
+  assert.equal(store.get("payments/order_missing_doc").status, "paid");
+  assert.equal(store.get("payments/order_missing_doc").clinicId, clinic.clinicId);
+  const afterReconcileExpiry = store.get(`clinics/${clinic.clinicId}`).validUntil;
+  assert.equal(
+    Date.parse(afterReconcileExpiry) - Date.parse(verified1.validUntil),
+    365 * 86_400_000,
+  );
+
   // Create second order and test temporary failure (500) then renewal via webhook (+365 days on existing validUntil)
   const order2 = await createClinicOrder.run({ auth: { uid: "admin-1" }, data: {} });
   const capture2 = JSON.stringify({
@@ -312,7 +419,7 @@ test("clinic callables, Razorpay checkout/webhook idempotency, member cap and pl
   assert.equal((await callWebhook("POST", capture2)).statusCode, 200);
   const extendedMs = Date.parse(store.get(`clinics/${clinic.clinicId}`).validUntil);
   assert.equal(
-    extendedMs - Date.parse(verified1.validUntil),
+    extendedMs - Date.parse(afterReconcileExpiry),
     365 * 86_400_000,
   );
 
@@ -337,31 +444,97 @@ test("clinic callables, Razorpay checkout/webhook idempotency, member cap and pl
 
   const overview = await getClinicOverview.run({ auth: { uid: "admin-1" }, data: {} });
   assert.equal(overview.members.length, 11);
-  assert.equal(overview.payments.length, 2);
+  assert.equal(overview.payments.length, 3);
   for (const m of overview.members) {
     assert.deepEqual(Object.keys(m).sort(), ["role", "uid"]);
     assert.equal(m.email, undefined);
   }
 
-  // 9. askAssistant requires patient's linked practitioner to belong to active clinic
+  // Finding 5: reviewAssessment checks membership & clinic plan inside its transaction.
   store.set("users/patient-1", {
-    profile: { name: "Pat", consent: true, medGemmaConsent: true, practitionerId: "" },
+    profile: { name: "Pat", consent: true, medGemmaConsent: true, practitionerId: "prac-2" },
+  });
+  store.set("users/patient-1/assessments/a1", { id: "a1" });
+  const savedExpiry = store.get(`clinics/${clinic.clinicId}`).validUntil;
+  store.set(`clinics/${clinic.clinicId}`, {
+    ...store.get(`clinics/${clinic.clinicId}`),
+    validUntil: "2020-01-01T00:00:00.000Z",
   });
   await assert.rejects(
-    askAssistant.run({ auth: { uid: "patient-1" }, data: { message: "sleep", book: 0 } }),
+    reviewAssessment.run({
+      auth: { uid: "prac-2", token: { practitioner: true } },
+      data: { patientId: "patient-1", assessmentId: "a1", note: "Late", status: "Reviewed" },
+    }),
     (e) => e.code === "failed-precondition",
   );
-  // Removing prac-1 blocks patient-1 immediately
+  store.set(`clinics/${clinic.clinicId}`, {
+    ...store.get(`clinics/${clinic.clinicId}`),
+    validUntil: savedExpiry,
+  });
+
+  // Finding 4: active clinic_admin cannot deleteAccount; practitioner deleteAccount removes members/{uid}.
+  const freshAuthTime = Math.floor(Date.now() / 1000);
+  await assert.rejects(
+    deleteAccount.run({ auth: { uid: "admin-1", token: { auth_time: freshAuthTime } }, data: {} }),
+    (e) => e.code === "failed-precondition",
+  );
+  await deleteAccount.run({
+    auth: { uid: "prac-2", token: { auth_time: freshAuthTime } },
+    data: {},
+  });
+  assert.equal(store.has("members/prac-2"), false);
+  // Slot freed by prac-2 deletion allows adding prac-11.
+  await manageClinicMember.run({
+    auth: { uid: "admin-1" },
+    data: { action: "add", uid: "prac-11" },
+  });
+
+  // 9. askAssistant: patients denied; inactive/expired/unconsented/removed practitioners denied; active practitioner allowed
+  store.set("users/patient-1", {
+    profile: { name: "Pat", consent: true, medGemmaConsent: true, practitionerId: "prac-1" },
+  });
+  // Patient (no practitioner claim) is denied even when linked to an active clinic practitioner.
+  await assert.rejects(
+    askAssistant.run({ auth: { uid: "patient-1", token: {} }, data: { message: "sleep", book: 0 } }),
+    (e) => e.code === "permission-denied",
+  );
+  // Practitioner of active clinic without AI consent is denied.
+  store.set("users/prac-1", {
+    profile: { name: "Prac One", consent: true, medGemmaConsent: false, practitionerId: "" },
+  });
+  await assert.rejects(
+    askAssistant.run({ auth: { uid: "prac-1", token: { practitioner: true } }, data: { message: "sleep", book: 0 } }),
+    (e) => e.code === "failed-precondition",
+  );
+  // Practitioner of active clinic with AI consent (and NO linked practitionerId) is allowed.
+  store.set("users/prac-1", {
+    profile: { name: "Prac One", consent: true, medGemmaConsent: true, practitionerId: "" },
+  });
+  assert.deepEqual(
+    (await askAssistant.run({ auth: { uid: "prac-1", token: { practitioner: true } }, data: { message: "zzzzqqqq", book: 0 } })).sources,
+    [],
+  );
+  // Expired clinic denies practitioner.
+  store.set(`clinics/${clinic.clinicId}`, {
+    ...store.get(`clinics/${clinic.clinicId}`),
+    validUntil: "2020-01-01T00:00:00.000Z",
+  });
+  await assert.rejects(
+    askAssistant.run({ auth: { uid: "prac-1", token: { practitioner: true } }, data: { message: "sleep", book: 0 } }),
+    (e) => e.code === "failed-precondition",
+  );
+  store.set(`clinics/${clinic.clinicId}`, {
+    ...store.get(`clinics/${clinic.clinicId}`),
+    validUntil: savedExpiry,
+  });
+  // Removing prac-1 denies askAssistant immediately even with stale practitioner claim.
   await manageClinicMember.run({
     auth: { uid: "admin-1" },
     data: { action: "remove", uid: "prac-1" },
   });
   assert.equal(authUsers.get("prac-1").customClaims.practitioner, false);
-  store.set("users/patient-1", {
-    profile: { name: "Pat", consent: true, medGemmaConsent: true, practitionerId: "prac-1" },
-  });
   await assert.rejects(
-    askAssistant.run({ auth: { uid: "patient-1" }, data: { message: "sleep", book: 0 } }),
-    (e) => e.code === "failed-precondition",
+    askAssistant.run({ auth: { uid: "prac-1", token: { practitioner: true } }, data: { message: "sleep", book: 0 } }),
+    (e) => e.code === "permission-denied",
   );
 });
