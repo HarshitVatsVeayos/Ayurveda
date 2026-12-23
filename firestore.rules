@@ -5,7 +5,9 @@ service cloud.firestore {
   match /users/{uid} {
    allow read: if request.auth != null && request.auth.uid == uid;
    allow write: if false;
-   // Append-only consent records: owners may read, never write or edit.
+   // Append-only consent history (users/{uid}/consents/{eventId}): owners can read
+   // their consent audit log, but only Cloud Functions can write it so timestamps and
+   // notice versions cannot be tampered with.
    match /consents/{eventId} {
     allow read: if request.auth != null && request.auth.uid == uid;
     allow write: if false;
@@ -17,7 +19,8 @@ service cloud.firestore {
     allow write: if false;
    }
   }
-  // Server-only clinic billing and membership records.
+  // Server-only clinic SaaS records: clients cannot read or tamper with clinics/{clinicId}
+  // (planStatus, validUntil), members/{uid} (clinic roles), or payments/{orderId} (orders).
   match /clinics/{id} { allow read, write: if false; }
   match /members/{uid} { allow read, write: if false; }
   match /payments/{orderId} { allow read, write: if false; }

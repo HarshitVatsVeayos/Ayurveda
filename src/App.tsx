@@ -1920,6 +1920,8 @@ export default function App() {
                     )}
                   </div>
                 </section>
+                {/* Separate from the Profile form so users can withdraw any DPDPA purpose
+                    in one click without overwriting other profile settings or re-granting consent. */}
                 <section className="card spaced">
                   <h3>Consent and privacy</h3>
                   <p>
@@ -2033,6 +2035,7 @@ export default function App() {
                       </div>
                     )}
                   </div>
+                  {/* Render append-only consent audit events (stored server-side on grant/withdrawal). */}
                   {!!consents.length && (
                     <details className="spaced">
                       <summary>Consent history ({consents.length})</summary>

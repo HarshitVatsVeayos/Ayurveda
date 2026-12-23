@@ -1,3 +1,21 @@
+// Server-only clinic SaaS billing, membership, and Razorpay webhook handlers.
+//
+// Data model (all denied to direct client reads/writes in firestore.rules):
+// - clinics/{clinicId}: clinic name, adminUid, planStatus ("active"|"inactive"), validUntil, createdAt
+// - members/{uid}: maps one user UID to { clinicId, role: "clinic_admin" | "practitioner" }
+// - payments/{orderId}: Razorpay order/payment audit state (clinicId, amountPaise, currency, status)
+//
+// Payment flow order:
+// 1. Clinic admin creates a clinic (createClinic) and receives clinic_admin + practitioner access.
+// 2. Admin starts checkout (createClinicOrder) -> server creates Razorpay order + payments/{orderId}.
+// 3. Browser completes Razorpay Checkout -> server verifies HMAC + Razorpay capture status (verifyClinicPayment).
+// 4. Razorpay also delivers payment.captured to razorpayWebhook as an independent confirmation path.
+// 5. Both paths call activateClinicPlan() transactionally so repeated confirmations never double-extend.
+//
+// BEFORE GOING LIVE:
+// 1. Switch REQUIRED_RAZORPAY_KEY_PREFIX in clinic-helpers.ts from "rzp_test_" to "rzp_live_".
+// 2. Confirm CLINIC_PLAN_AMOUNT_PAISE / CLINIC_PLAN_CURRENCY in clinic-helpers.ts.
+// 3. Point Razorpay's webhook to https://<region>-<project-id>.cloudfunctions.net/razorpayWebhook.
 import { getAuth } from "firebase-admin/auth";
 import {
   getFirestore,
@@ -23,6 +41,8 @@ import {
   verifyRazorpayWebhookSignature,
 } from "./clinic-helpers";
 
+// Kept in Firebase Secret Manager (or functions/.secret.local during local emulation) so
+// billing credentials never ship to the browser or enter source control.
 const razorpayKeyId = defineSecret("RAZORPAY_KEY_ID");
 const razorpayKeySecret = defineSecret("RAZORPAY_KEY_SECRET");
 const razorpayWebhookSecret = defineSecret("RAZORPAY_WEBHOOK_SECRET");
@@ -55,6 +75,8 @@ const memberSchema = z.object({
   uid: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
 }).strict();
 
+// Reject disallowed key modes (live keys in test mode, or test keys once switched to
+// live) on the server before calling Razorpay or handing a key ID to Checkout.
 function readTestKeyId() {
   const keyId = razorpayKeyId.value();
   try {
@@ -72,6 +94,8 @@ function readKeySecret() {
   return secret;
 }
 
+// Merge instead of replacing customClaims so existing claims (such as admin) are preserved
+// when granting or revoking practitioner access.
 async function mergePractitionerClaim(targetUid: string, enabled: boolean) {
   const auth = getAuth();
   const user = await auth.getUser(targetUid);
@@ -81,6 +105,8 @@ async function mergePractitionerClaim(targetUid: string, enabled: boolean) {
   });
 }
 
+// Enforce clinic membership and active plan on the server: never trust UI state or
+// cached Auth claims alone because plans expire and practitioners can be removed anytime.
 function verifyMemberAndClinic(
   member: FirebaseFirestore.DocumentData | undefined,
   clinic: FirebaseFirestore.DocumentData | undefined,
@@ -134,6 +160,10 @@ export async function requireActiveClinicForPractitionerTx(
   return verifyMemberAndClinic(member, clinic);
 }
 
+// Activate or extend a clinic plan atomically and idempotently (repeat-safe).
+// Both verifyClinicPayment and razorpayWebhook call this helper, and webhooks can be
+// delivered more than once, so checking payment.status === "paid" inside the transaction
+// ensures one paid order never adds 365 days twice.
 export async function activateClinicPlan(
   db: Firestore,
   orderId: string,
@@ -146,6 +176,8 @@ export async function activateClinicPlan(
   return db.runTransaction(async (tx) => {
     const paymentSnap = await tx.get(paymentRef);
     const payment = paymentSnap.data();
+    // If the original payments/{orderId} write was lost after Razorpay created the order,
+    // allow webhook reconciliation to locate the clinic via the verified order's notes.clinicId.
     const clinicId = paymentSnap.exists && payment
       ? String(payment.clinicId)
       : reconcileClinicId;
@@ -158,12 +190,15 @@ export async function activateClinicPlan(
     if (!clinicSnap.exists || !clinic)
       return { outcome: "not_found" as const, validUntil: "" };
 
+    // Return early if already processed so duplicate Checkout or webhook calls are safe no-ops.
     if (paymentSnap.exists && payment?.status === "paid")
       return {
         outcome: "already_paid" as const,
         validUntil: String(clinic.validUntil ?? ""),
       };
 
+    // Re-check exact plan amount and currency inside the transaction so tampered or
+    // mismatched orders can never activate a clinic.
     if (
       (paymentSnap.exists &&
         (payment?.amountPaise !== CLINIC_PLAN_AMOUNT_PAISE ||
@@ -227,6 +262,8 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
     const existingClinic = await db.runTransaction(async (tx) => {
       const existingSnap = await tx.get(memberRef);
       const existing = existingSnap.data();
+      // Recover cleanly if a previous attempt wrote Firestore docs but failed while
+      // setting the practitioner Auth claim, so retrying does not orphan the clinic.
       if (existingSnap.exists) {
         if (
           existing?.role === "clinic_admin" &&
@@ -265,6 +302,8 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
       });
       return null;
     });
+    // Grant the admin practitioner access as well so a solo practitioner/admin can
+    // review patients and use the AI companion once the clinic plan is active.
     await mergePractitionerClaim(id, true);
     return (
       existingClinic ?? {
@@ -351,6 +390,8 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
 
       const keyId = readTestKeyId();
       const keySecret = readKeySecret();
+      // Authoritative amount and currency live only on the server so clients cannot forge a
+      // cheaper Razorpay order. notes.clinicId links the order back for webhook reconciliation.
       const response = await fetch("https://api.razorpay.com/v1/orders", {
         method: "POST",
         headers: {
@@ -415,6 +456,9 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
           "Order belongs to a different clinic.",
         );
 
+      // Verify both the Razorpay Checkout HMAC signature AND the live payment state fetched
+      // from Razorpay's API: a forged callback or an authorized-but-uncaptured payment must
+      // never activate the clinic plan.
       const keyId = readTestKeyId();
       const keySecret = readKeySecret();
       if (
@@ -425,6 +469,8 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
           "Payment verification failed.",
         );
 
+      // Confirm directly with Razorpay that this payment is captured for this exact order,
+      // amount, and currency before activating.
       const paymentResp = await fetch(
         `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`,
         {
@@ -480,6 +526,7 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
     const id = uid(r);
     await limit(id, "write", 20);
     const { action, uid: targetUid } = parse(memberSchema, r.data);
+    // Block self-add/self-remove so an admin cannot delete their own admin membership row.
     if (targetUid === id)
       throw new HttpsError(
         "invalid-argument",
@@ -507,6 +554,7 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
             "failed-precondition",
             "User already belongs to a clinic.",
           );
+        // Enforce the 10-seat cap on practitioners only (clinic_admin does not consume a seat).
         const practitioners = await tx.get(
           db
             .collection("members")
@@ -540,6 +588,10 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
     return { ok: true };
   });
 
+  // Asynchronous Razorpay backup confirmation endpoint.
+  // BEFORE GOING LIVE: Register https://<region>-<project-id>.cloudfunctions.net/razorpayWebhook
+  // (asia-south1 by default) in the live Razorpay Dashboard for the "payment.captured" event
+  // and store the live webhook secret in RAZORPAY_WEBHOOK_SECRET.
   const razorpayWebhook = onRequest(
     {
       region: options.region,
@@ -564,6 +616,8 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
         return;
       }
 
+      // Hash the untouched rawBody bytes because JSON re-serialization can alter key order or
+      // whitespace and invalidate Razorpay's HMAC-SHA256 signature.
       const signature = req.get("x-razorpay-signature") ?? "";
       if (
         !req.rawBody ||
@@ -598,6 +652,8 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
         return;
       }
       const entity = body?.payload?.payment?.entity;
+      // Reject captured payments whose amount or currency does not match the annual plan so
+      // partial or foreign-currency payments cannot unlock full-year access.
       if (
         typeof entity?.order_id !== "string" ||
         typeof entity?.id !== "string" ||
@@ -611,6 +667,8 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
       try {
         const db = getFirestore();
         let reconcileClinicId: string | undefined;
+        // If our DB write failed after Razorpay created the order, look up the order on
+        // Razorpay and recover clinicId from notes instead of silently dropping a valid payment.
         const existingPayment = await db.doc(`payments/${entity.order_id}`).get();
         if (!existingPayment.exists) {
           const keyId = readTestKeyId();
@@ -628,6 +686,8 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
               signal: AbortSignal.timeout(15000),
             },
           );
+          // Return 200 on unknown/non-matching orders so Razorpay stops retrying irrelevant
+          // events; return 500 only on transient errors so Razorpay retries automatically.
           if (orderResp.status === 404 || orderResp.status === 400) {
             res.status(200).json({ ok: true });
             return;

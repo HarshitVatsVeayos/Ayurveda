@@ -152,6 +152,8 @@ export const saveProfile = onCall(options, async (r) => {
       { profile: p, updatedAt: new Date().toISOString() },
       { merge: true },
     );
+    // Write each changed consent into an append-only users/{uid}/consents/{eventId}
+    // subcollection inside the same transaction so profile state and audit log never diverge.
     for (const { purpose, action } of transitions) {
       tx.create(ref.collection("consents").doc(), {
         purpose,
@@ -163,7 +165,8 @@ export const saveProfile = onCall(options, async (r) => {
   });
   return { ok: true };
 });
-// One-click withdrawal for storage, sharing, or AI consent.
+// One-click withdrawal for storage, sharing, or AI consent. Runs independently of profile
+// saves so users can revoke a purpose without re-submitting unrelated form fields.
 export const withdrawConsent = onCall(options, async (r) => {
   const id = uid(r);
   await limit(id, "write", 20);
@@ -178,6 +181,8 @@ export const withdrawConsent = onCall(options, async (r) => {
       throw new HttpsError("failed-precondition", "Save your profile first.");
     const patch: Record<string, unknown> = {};
     const events: ConsentPurpose[] = [];
+    // Withdrawing storage consent also clears practitionerId and logs a sharing withdrawal
+    // so practitioners lose query and review access immediately.
     if (purpose === "storage" && prev.consent === true) {
       patch["profile.consent"] = false;
       events.push("storage");
@@ -347,6 +352,8 @@ export const askAssistant = onCall(
     timeoutSeconds: localInference ? 180 : 30,
   },
   async (r) => {
+    // AI access is limited to verified practitioners (including clinic admins) belonging
+    // to a clinic with an active paid plan checked on the server, plus their own consent.
     role(r, "practitioner");
     const id = uid(r);
     await requireActiveClinicForPractitioner(db, id);
@@ -447,7 +454,8 @@ function role(r: CallableRequest, wanted: string) {
     );
 }
 // Limit reads to patients who named this practitioner and their ten newest assessments.
-// This view is a bounded worklist.
+// Require an active server-verified clinic plan and filter profile.consent == true directly
+// in the Firestore query (backed by firestore.indexes.json) so unconsented data is not read.
 export const listPatients = onCall(options, async (r) => {
   role(r, "practitioner");
   await requireActiveClinicForPractitioner(db, uid(r));
@@ -504,6 +512,8 @@ export const reviewAssessment = onCall(options, async (r) => {
     `users/${data.patientId}/assessments/${data.assessmentId}`,
   );
   await db.runTransaction(async (tx) => {
+    // Re-check clinic membership and active plan inside the transaction so a concurrent
+    // practitioner removal or plan expiration cannot race with writing a clinical review.
     await requireActiveClinicForPractitionerTx(tx, db, uid(r));
     const patient = await tx.get(db.doc(`users/${data.patientId}`));
     const assessment = await tx.get(ref);
@@ -575,6 +585,8 @@ export const manageKnowledge = onCall(options, async (r) => {
 });
 // Export only the caller's records and selected subcollections. Rate counters are
 // operational state.
+// Export stays available even after consent withdrawal and converts server timestamps
+// in the immutable consents history into ISO strings.
 export const exportData = onCall(options, async (r) => {
   const id = uid(r);
   const ref = db.doc(`users/${id}`);
@@ -598,8 +610,9 @@ export const exportData = onCall(options, async (r) => {
     });
   return result;
 });
-// Require a recent sign-in for permanent deletion. Nested documents need recursive
-// removal before the authentication identity is deleted.
+// Require a recent sign-in for permanent deletion. Block active clinic admins first
+// (handled atomically in handleClinicOnAccountDelete) and clear nested user data before
+// removing the Auth account.
 export const deleteAccount = onCall(options, async (r) => {
   const id = uid(r);
   if (Date.now() / 1000 - Number(r.auth?.token.auth_time) > 300)
@@ -613,6 +626,7 @@ export const deleteAccount = onCall(options, async (r) => {
   return { ok: true };
 });
 
+// Clinic billing, team management, and Razorpay webhook endpoints (see clinic.ts).
 export const {
   createClinic,
   getClinicOverview,

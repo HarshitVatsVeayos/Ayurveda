@@ -1,3 +1,4 @@
+// Unit tests for shared DPDPA consent notice versions and pure consent state transitions.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {

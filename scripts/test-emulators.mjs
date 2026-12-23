@@ -416,8 +416,8 @@ try {
   assert.equal(removedStaff.customClaims.practitioner, false);
   console.log("Clinic creation, member claims, overview and plan gate passed");
 
-  // Two-clinic scenario: Clinic A and Clinic B isolation, self-escalation prevention,
-  // unpaid/expired clinic blocks, tampered payment rejection, and withdrawn consent.
+  // Two-clinic scenario: verify Clinic A and Clinic B isolation, role lock, unpaid/expired
+  // plan gates, tampered payment rejection, practitioner AI checks, consent withdrawal, and deletion rules.
   const adminA = await client("admina"),
     pracA = await client("praca"),
     patientA = await client("patienta"),
@@ -544,7 +544,8 @@ try {
     { code: "functions/permission-denied" },
   );
 
-  // Tampered payment signature (callable & webhook) must not activate the clinic plan.
+  // Verify server-side enforcement against invalid signatures on both paths; clinics/{id}
+  // and payments/{orderId} must stay unchanged after forged verification attempts.
   await backend.doc("payments/order_tamperA").set({
     clinicId: clinicA.clinicId,
     amountPaise: 599900,

@@ -1,3 +1,5 @@
+// Shared DPDPA consent purposes, notice versions, and pure state-transition logic used
+// by both the UI and Cloud Functions so consent history events stay consistent.
 import type { Profile } from "./domain.ts";
 
 export const CONSENT_PURPOSES = [
@@ -10,6 +12,8 @@ export const CONSENT_PURPOSES = [
 export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 export type ConsentAction = "granted" | "withdrawn";
 
+// Notice version strings are stored on every users/{uid}/consents/{eventId} record so
+// audits know which notice text a user agreed to or withdrew at that timestamp.
 export const CONSENT_NOTICES: Record<
   ConsentPurpose,
   { version: string; label: string }
@@ -40,6 +44,8 @@ export type ConsentEvent = {
   recordedAt: string;
 };
 
+// Compare previous and next profile flags so routine profile edits (name, diet, etc.)
+// do not emit duplicate consent audit records; only actual changes are logged.
 export function consentTransitions(
   prev: Partial<Profile> | undefined,
   next: Partial<Profile>,

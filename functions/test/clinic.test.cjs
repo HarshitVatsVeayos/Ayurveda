@@ -1,3 +1,5 @@
+// Unit tests for pure Razorpay/plan helpers and mocked clinic billing Cloud Functions
+// (order creation, capture verification, webhook reconciliation, caps, and plan gates).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createHmac } = require("node:crypto");

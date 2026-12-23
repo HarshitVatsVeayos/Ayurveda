@@ -1,3 +1,5 @@
+// Clinic SaaS setup, Razorpay annual checkout, payment history, and practitioner seat UI.
+// Rendered only for Firebase-authenticated users (never in device-only mode).
 import { useCallback, useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import { Building2, CreditCard, Plus, Trash2 } from "lucide-react";
@@ -68,6 +70,8 @@ declare global {
 
 let checkoutScript: Promise<void> | undefined;
 
+// Load Razorpay's Checkout script only when the clinic admin starts a payment so normal
+// navigation does not pull third-party checkout code or fail offline.
 function loadRazorpayCheckout() {
   if (window.Razorpay) return Promise.resolve();
   if (!checkoutScript) {
@@ -201,6 +205,7 @@ export default function ClinicBilling({
             if (!trimmed) return;
             void run(async () => {
               await call("createClinic", { name: trimmed });
+              // Refresh the Auth token so the newly merged practitioner claim takes effect immediately.
               await onRoleRefresh();
               await refresh();
               setClinicName("");
@@ -257,6 +262,9 @@ export default function ClinicBilling({
   const practitioners = members.filter((m) => m.role === "practitioner");
   const payments = overview.payments ?? [];
 
+  // Step 1-3 of checkout: ask the server for a fresh ₹5,999 order and public test key ID,
+  // open Razorpay Checkout, then send the signed payment callback to verifyClinicPayment
+  // so only the server (never the browser callback alone) activates the clinic plan.
   function startCheckout() {
     setCheckoutError("");
     void run(async () => {
@@ -281,6 +289,7 @@ export default function ClinicBilling({
             setCheckoutError("");
             void (async () => {
               try {
+                // Server checks HMAC signature + Razorpay capture status before activating.
                 await call("verifyClinicPayment", {
                   orderId: response.razorpay_order_id,
                   paymentId: response.razorpay_payment_id,

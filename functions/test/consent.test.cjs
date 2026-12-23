@@ -1,3 +1,5 @@
+// Unit tests for DPDPA consent history logging, one-click storage/sharing/AI consent
+// withdrawal, immediate practitioner/AI blocking, and post-withdrawal data export.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
