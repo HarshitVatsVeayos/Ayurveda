@@ -32,6 +32,7 @@ type ClinicOverview = {
   role?: "clinic_admin" | "practitioner" | string;
   members?: ClinicMember[];
   payments?: ClinicPayment[];
+  paymentsNextCursor?: string | null;
 };
 
 type CreatedOrder = {
@@ -133,6 +134,23 @@ export default function ClinicBilling({
     const data = await call<ClinicOverview>("getClinicOverview");
     setOverview(data);
   }, []);
+
+  const loadMorePayments = useCallback(async () => {
+    const cursor = overview?.paymentsNextCursor;
+    if (!cursor) return;
+    const more = await call<ClinicOverview>("getClinicOverview", {
+      paymentsCursor: cursor,
+    });
+    setOverview((prev) =>
+      prev
+        ? {
+            ...prev,
+            payments: [...(prev.payments ?? []), ...(more.payments ?? [])],
+            paymentsNextCursor: more.paymentsNextCursor ?? null,
+          }
+        : more,
+    );
+  }, [overview?.paymentsNextCursor]);
 
   useEffect(() => {
     let active = true;
@@ -370,28 +388,42 @@ export default function ClinicBilling({
           {!payments.length ? (
             <p>No payment orders recorded yet.</p>
           ) : (
-            <div className="matrix-scroll" tabIndex={0}>
-              <table className="clinic-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Order ID</th>
-                    <th scope="col">Amount</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {payments.map((p) => (
-                    <tr key={p.orderId}>
-                      <td>{formatDate(p.createdAt)}</td>
-                      <td className="uid">{p.orderId}</td>
-                      <td>{formatAmount(p.amountPaise, p.currency)}</td>
-                      <td>{p.status}</td>
+            <>
+              <div className="matrix-scroll" tabIndex={0}>
+                <table className="clinic-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">Order ID</th>
+                      <th scope="col">Amount</th>
+                      <th scope="col">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {payments.map((p) => (
+                      <tr key={p.orderId}>
+                        <td>{formatDate(p.createdAt)}</td>
+                        <td className="uid">{p.orderId}</td>
+                        <td>{formatAmount(p.amountPaise, p.currency)}</td>
+                        <td>{p.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {overview.paymentsNextCursor && (
+                <div className="spaced">
+                  <button
+                    type="button"
+                    className="button secondary"
+                    disabled={busy}
+                    onClick={() => void run(loadMorePayments)}
+                  >
+                    Load more payments
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
       </div>

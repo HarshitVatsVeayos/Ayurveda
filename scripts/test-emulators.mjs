@@ -260,6 +260,12 @@ try {
   const patients = await reviewer.call("listPatients");
   assert.equal(patients.length, 1);
   assert.equal(patients[0].assessments[0].id, a.id);
+  const pagedPatients = await reviewer.call("listPatients", {
+    paginated: true,
+    pageSize: 1,
+  });
+  assert.equal(pagedPatients.patients.length, 1);
+  assert.equal(pagedPatients.nextCursor, null);
   const review = {
     patientId: id,
     assessmentId: a.id,

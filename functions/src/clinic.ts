@@ -71,6 +71,13 @@ const verifySchema = z.object({
   signature: z.string().regex(/^[0-9a-f]{1,128}$/i),
 }).strict();
 
+const overviewSchema = z
+  .object({
+    paymentsCursor: z.string().regex(/^order_[A-Za-z0-9_]{1,58}$/).optional(),
+    paymentsLimit: z.number().int().min(1).max(50).optional(),
+  })
+  .optional();
+
 const memberSchema = z.object({
   action: z.enum(["add", "remove"]),
   uid: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
@@ -324,6 +331,8 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
   const getClinicOverview = onCall(options, async (r) => {
     const id = uid(r);
     await limit(id, "clinic", 30);
+    const opts = parse(overviewSchema, r.data);
+    const paymentsLimit = opts?.paymentsLimit ?? 20;
     const db = getFirestore();
     const member = (await db.doc(`members/${id}`).get()).data();
     if (!member || typeof member.clinicId !== "string")
@@ -343,11 +352,12 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
       return { clinic: summary, role: member.role };
 
     const [membersSnap, paymentsSnap] = await Promise.all([
+      // Clinic members are capped at 1 admin + MAX_PRACTITIONERS (10) = 11 documents max.
       db.collection("members").where("clinicId", "==", member.clinicId).get(),
       db
         .collection("payments")
         .where("clinicId", "==", member.clinicId)
-        .limit(50)
+        .limit(100)
         .get(),
     ]);
     // Expose only uid and role for clinic members; never query or return emails.
@@ -355,7 +365,7 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
       uid: d.id,
       role: String(d.data().role),
     }));
-    const payments = paymentsSnap.docs
+    const sortedPayments = paymentsSnap.docs
       .map((d) => {
         const p = d.data();
         return {
@@ -367,9 +377,32 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
           createdAt: String(p.createdAt),
         };
       })
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 20);
-    return { clinic: summary, role: "clinic_admin", members, payments };
+      .sort(
+        (a, b) =>
+          b.createdAt.localeCompare(a.createdAt) ||
+          b.orderId.localeCompare(a.orderId),
+      );
+    const cursorIndex = opts?.paymentsCursor
+      ? sortedPayments.findIndex((p) => p.orderId === opts.paymentsCursor)
+      : -1;
+    const startIndex = cursorIndex >= 0 ? cursorIndex + 1 : 0;
+    const pageSlice = sortedPayments.slice(
+      startIndex,
+      startIndex + paymentsLimit + 1,
+    );
+    const hasMorePayments = pageSlice.length > paymentsLimit;
+    const payments = pageSlice.slice(0, paymentsLimit);
+    const paymentsNextCursor =
+      hasMorePayments && payments.length
+        ? payments[payments.length - 1].orderId
+        : null;
+    return {
+      clinic: summary,
+      role: "clinic_admin",
+      members,
+      payments,
+      paymentsNextCursor,
+    };
   });
 
   const createClinicOrder = onCall(

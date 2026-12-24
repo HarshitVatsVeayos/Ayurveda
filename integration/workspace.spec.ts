@@ -77,6 +77,7 @@ test("keyless patient assessment, sharing, review, weekly menu and revocation", 
   await button(page, "Accept invite").click();
   await expect(page.getByText("Practitioner sharing enabled.")).toBeVisible();
   await button(page, "My assessment").click();
+  await expect(page.getByRole("group").first()).toBeVisible();
   let i = 0;
   for (let step = 0; step < 5; step++) {
     for (const group of await page.getByRole("group").all())

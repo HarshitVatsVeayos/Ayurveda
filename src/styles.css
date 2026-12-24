@@ -17,6 +17,19 @@
 body {
   margin: 0;
 }
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  background: var(--green);
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 6px;
+  z-index: 1000;
+}
+.skip-link:focus {
+  left: 12px;
+}
 button,
 input,
 textarea,
