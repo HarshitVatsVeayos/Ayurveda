@@ -22,6 +22,7 @@ import {
   HttpsError,
   type CallableRequest,
 } from "firebase-functions/v2/https";
+import * as logger from "firebase-functions/logger";
 import { z } from "zod";
 import { CONSENT_NOTICES } from "../../shared/consent";
 import {
@@ -108,14 +109,18 @@ export function createInviteHandlers({ options, uid, role, parse, limit }: Deps)
     const practitionerId = await db.runTransaction(async (tx) => {
       const inviteSnap = await tx.get(inviteRef);
       const invite = inviteSnap.data();
-      if (!inviteSnap.exists || !invite || invite.status !== "pending")
+      if (!inviteSnap.exists || !invite || invite.status !== "pending") {
+        logger.warn("patient_invite_rejected", { reason: "invalid_or_used" });
         throw new HttpsError(
           "failed-precondition",
           "Invite code is invalid or has already been used.",
         );
+      }
       const expiresMs = Date.parse(String(invite.expiresAt ?? ""));
-      if (!Number.isFinite(expiresMs) || expiresMs <= Date.now())
+      if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
+        logger.warn("patient_invite_rejected", { reason: "expired" });
         throw new HttpsError("failed-precondition", "Invite code has expired.");
+      }
 
       const targetPractitionerId = String(invite.practitionerId ?? "");
       if (!targetPractitionerId || targetPractitionerId === id)

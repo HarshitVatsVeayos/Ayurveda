@@ -27,9 +27,10 @@ import {
   HttpsError,
   type CallableRequest,
 } from "firebase-functions/v2/https";
+import * as logger from "firebase-functions/logger";
 import { defineString } from "firebase-functions/params";
 import { z } from "zod";
-import { assess, questions, sources, retrieve } from "../../shared/domain";
+import { assess, sources, retrieve } from "../../shared/domain";
 import { predictForest, type Forest } from "../../shared/forest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -114,11 +115,13 @@ async function limit(id: string, bucket: string, max: number) {
   await db.runTransaction(async (tx) => {
     const d = (await tx.get(ref)).data();
     const count = d?.minute === minute ? d.count : 0;
-    if (count >= max)
+    if (count >= max) {
+      logger.warn("rate_limit_exceeded", { bucket, max });
       throw new HttpsError(
         "resource-exhausted",
         "Please wait a minute before trying again.",
       );
+    }
     tx.set(ref, { minute, count: count + 1 });
   });
 }
@@ -443,9 +446,13 @@ export const askAssistant = onCall(
       return await askBedrock(message, context, () =>
         reserveInference(db, id, clinicId),
       );
-    } catch {
+    } catch (err) {
       // Keep the retrieved passages accessible on cold-start failures.
       // Never retry with a different provider or expose upstream error text.
+      logger.error("ask_assistant_failed", {
+        provider: localInference ? "medgemma" : "bedrock",
+        errorName: err instanceof Error ? err.name : "UnknownError",
+      });
       return {
         text: localInference
           ? "MedGemma did not respond. Showing references only. Check Ollama and the medgemma1.5:4b download."

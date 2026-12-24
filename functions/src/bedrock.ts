@@ -10,6 +10,7 @@ import {
   STSClient,
 } from "@aws-sdk/client-sts";
 import { Compute } from "google-auth-library";
+import * as logger from "firebase-functions/logger";
 import { groundedRequest, renderSelection } from "./grounding";
 import type { Reference } from "../../shared/library";
 
@@ -22,8 +23,10 @@ let runtime: BedrockRuntimeClient | undefined;
 
 function client() {
   const role = process.env.BEDROCK_ROLE_ARN;
-  if (!role || !/^arn:aws:iam::\d{12}:role\/[\w+=,.@-]+$/.test(role))
+  if (!role || !/^arn:aws:iam::\d{12}:role\/[\w+=,.@-]+$/.test(role)) {
+    logger.error("bedrock_config_invalid", { reason: "invalid_role_arn" });
     throw Error("Missing or invalid Bedrock role");
+  }
   // The SDK refreshes expiring session credentials on warm instances.
   return (runtime ??= new BedrockRuntimeClient({
     ...runtimeOptions,
@@ -107,8 +110,20 @@ export async function reserveInference(
     ];
     if (
       counts.some((n, i) => !Number.isSafeInteger(n) || n < 0 || n >= caps[i])
-    )
+    ) {
+      const scopeNames = ["user", ...(clinicId ? ["clinic"] : []), "project"];
+      const blockedScopes = counts
+        .map((n, i) =>
+          !Number.isSafeInteger(n) || n < 0
+            ? `${scopeNames[i]}_invalid`
+            : n >= caps[i]
+              ? scopeNames[i]
+              : null,
+        )
+        .filter((s): s is string => Boolean(s));
+      logger.warn("bedrock_quota_blocked", { scopes: blockedScopes });
       return false;
+    }
     refs.forEach((ref, i) => tx.set(ref, { day, count: counts[i] + 1 }));
     return true;
   });

@@ -28,6 +28,7 @@ import {
   HttpsError,
   type CallableRequest,
 } from "firebase-functions/v2/https";
+import * as logger from "firebase-functions/logger";
 import { defineSecret } from "firebase-functions/params";
 import { z } from "zod";
 import {
@@ -82,6 +83,7 @@ function readTestKeyId() {
   try {
     assertAllowedRazorpayKey(keyId);
   } catch {
+    logger.error("razorpay_config_invalid", { reason: "disallowed_key_mode" });
     throw new HttpsError("failed-precondition", "Payment configuration unavailable.");
   }
   return keyId;
@@ -89,8 +91,10 @@ function readTestKeyId() {
 
 function readKeySecret() {
   const secret = razorpayKeySecret.value();
-  if (!secret)
+  if (!secret) {
+    logger.error("razorpay_config_invalid", { reason: "missing_key_secret" });
     throw new HttpsError("failed-precondition", "Payment configuration unavailable.");
+  }
   return secret;
 }
 
@@ -408,11 +412,20 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
         redirect: "error",
         signal: AbortSignal.timeout(15000),
       });
-      if (!response.ok)
+      if (!response.ok) {
+        logger.error("razorpay_order_create_failed", {
+          clinicId: String(member.clinicId),
+          status: response.status,
+        });
         throw new HttpsError("unavailable", "Unable to create payment order.");
+      }
       const created = (await response.json()) as { id?: unknown };
-      if (typeof created?.id !== "string" || !/^order_[A-Za-z0-9]+$/.test(created.id))
+      if (typeof created?.id !== "string" || !/^order_[A-Za-z0-9]+$/.test(created.id)) {
+        logger.error("razorpay_order_invalid_response", {
+          clinicId: String(member.clinicId),
+        });
         throw new HttpsError("unavailable", "Unable to create payment order.");
+      }
 
       const orderId = created.id;
       const createdAt = new Date().toISOString();
@@ -463,11 +476,16 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
       const keySecret = readKeySecret();
       if (
         !verifyRazorpayPaymentSignature(orderId, paymentId, signature, keySecret)
-      )
+      ) {
+        logger.warn("razorpay_verify_signature_invalid", {
+          clinicId: String(member.clinicId),
+          orderId,
+        });
         throw new HttpsError(
           "permission-denied",
           "Payment verification failed.",
         );
+      }
 
       // Confirm directly with Razorpay that this payment is captured for this exact order,
       // amount, and currency before activating.
@@ -483,8 +501,14 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
           signal: AbortSignal.timeout(15000),
         },
       );
-      if (!paymentResp.ok)
+      if (!paymentResp.ok) {
+        logger.error("razorpay_payment_fetch_failed", {
+          clinicId: String(member.clinicId),
+          orderId,
+          status: paymentResp.status,
+        });
         throw new HttpsError("unavailable", "Unable to verify payment status.");
+      }
       const rzpPayment = (await paymentResp.json()) as {
         id?: unknown;
         order_id?: unknown;
@@ -498,11 +522,18 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
         rzpPayment?.status !== "captured" ||
         rzpPayment?.amount !== CLINIC_PLAN_AMOUNT_PAISE ||
         rzpPayment?.currency !== CLINIC_PLAN_CURRENCY
-      )
+      ) {
+        logger.warn("razorpay_payment_not_captured", {
+          clinicId: String(member.clinicId),
+          orderId,
+          paymentStatus:
+            typeof rzpPayment?.status === "string" ? rzpPayment.status : "unknown",
+        });
         throw new HttpsError(
           "failed-precondition",
           "Payment has not been captured.",
         );
+      }
 
       const activation = await activateClinicPlan(
         db,
@@ -511,8 +542,14 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
         rzpPayment.amount,
         rzpPayment.currency,
       );
-      if (activation.outcome === "not_found" || activation.outcome === "mismatch")
+      if (activation.outcome === "not_found" || activation.outcome === "mismatch") {
+        logger.warn("razorpay_payment_activation_rejected", {
+          clinicId: String(member.clinicId),
+          orderId,
+          outcome: activation.outcome,
+        });
         throw new HttpsError("failed-precondition", "Unable to activate plan.");
+      }
       return {
         ok: true,
         planStatus: "active",
@@ -603,15 +640,19 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
         res.status(405).end();
         return;
       }
-      let webhookSecret = "";
+      let webhookSecret: string;
       try {
         assertAllowedRazorpayKey(razorpayKeyId.value());
         webhookSecret = razorpayWebhookSecret.value();
       } catch {
+        logger.error("razorpay_webhook_config_invalid");
         res.status(500).json({ error: "Payment configuration unavailable." });
         return;
       }
       if (!webhookSecret) {
+        logger.error("razorpay_webhook_config_invalid", {
+          reason: "missing_webhook_secret",
+        });
         res.status(500).json({ error: "Payment configuration unavailable." });
         return;
       }
@@ -623,6 +664,7 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
         !req.rawBody ||
         !verifyRazorpayWebhookSignature(req.rawBody, signature, webhookSecret)
       ) {
+        logger.warn("razorpay_webhook_signature_invalid");
         res.status(401).json({ error: "Invalid signature." });
         return;
       }
@@ -643,6 +685,7 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
       try {
         body = JSON.parse(req.rawBody.toString("utf8"));
       } catch {
+        logger.warn("razorpay_webhook_malformed_json");
         res.status(400).json({ error: "Malformed payload." });
         return;
       }
@@ -660,6 +703,7 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
         entity.amount !== CLINIC_PLAN_AMOUNT_PAISE ||
         entity.currency !== CLINIC_PLAN_CURRENCY
       ) {
+        logger.warn("razorpay_webhook_invalid_amount_or_currency");
         res.status(400).json({ error: "Invalid payment amount or currency." });
         return;
       }
@@ -693,6 +737,10 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
             return;
           }
           if (!orderResp.ok) {
+            logger.error("razorpay_webhook_reconcile_failed", {
+              orderId: entity.order_id,
+              status: orderResp.status,
+            });
             res.status(500).json({ error: "Temporary failure." });
             return;
           }
@@ -723,7 +771,10 @@ export function createClinicHandlers({ options, uid, parse, limit }: Deps) {
           reconcileClinicId,
         );
         res.status(200).json({ ok: true });
-      } catch {
+      } catch (err) {
+        logger.error("razorpay_webhook_exception", {
+          errorName: err instanceof Error ? err.name : "UnknownError",
+        });
         res.status(500).json({ error: "Temporary failure." });
       }
     },
