@@ -124,18 +124,24 @@ test("only fresh consent allows bounded regional inference with short-lived cred
   assert.equal(calls, 5);
   const day = new Date().toISOString().slice(0, 10);
   const globalKey = "inferenceLimits/bedrock",
+    clinicKey = "clinics/clinic-1/limits/bedrock",
     userKey = "users/private-uid/limits/bedrock";
-  counters.set(userKey, { day, count: 10 });
+  counters.set(userKey, { day, count: 25 });
   assert.match((await ask()).text, /daily allowance/);
   counters.set(userKey, { day, count: 1 });
-  counters.set(globalKey, { day, count: 100 });
+  counters.set(clinicKey, { day, count: 100 });
+  assert.match((await ask()).text, /daily allowance/);
+  counters.set(clinicKey, { day, count: 1 });
+  counters.set(globalKey, { day, count: 500 });
   assert.match((await ask()).text, /daily allowance/);
   assert.equal(calls, 5);
   assert.equal(counters.get(userKey).count, 1);
-  counters.set(globalKey, { day: "2000-01-01", count: 100 });
+  assert.equal(counters.get(clinicKey).count, 1);
+  counters.set(globalKey, { day: "2000-01-01", count: 500 });
   profile.bedrockConsent = false;
-  assert.equal(await reserveInference(db, "private-uid"), false);
+  assert.equal(await reserveInference(db, "private-uid", "clinic-1"), false);
   profile.bedrockConsent = true;
-  assert.equal(await reserveInference(db, "private-uid"), true);
+  assert.equal(await reserveInference(db, "private-uid", "clinic-1"), true);
   assert.equal(counters.get(globalKey).count, 1);
+  assert.equal(counters.get(clinicKey).count, 2);
 });

@@ -22,6 +22,9 @@ for (const name of [
   "verifyClinicPayment",
   "manageClinicMember",
   "withdrawConsent",
+  "createPatientInvite",
+  "acceptPatientInvite",
+  "revokePatientInvite",
 ]) {
   test(`${name} rejects unauthenticated requests before data access`, async () => {
     await assert.rejects(
@@ -37,6 +40,8 @@ for (const name of [
   "listPatients",
   "reviewAssessment",
   "manageKnowledge",
+  "createPatientInvite",
+  "revokePatientInvite",
 ]) {
   test(`${name} rejects an ordinary user`, async () => {
     await assert.rejects(

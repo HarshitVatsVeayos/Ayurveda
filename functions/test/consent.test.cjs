@@ -10,6 +10,8 @@ test("saveProfile and withdrawConsent log immutable events and storage withdrawa
   const {
     saveProfile,
     withdrawConsent,
+    createPatientInvite,
+    acceptPatientInvite,
     listPatients,
     reviewAssessment,
     askAssistant,
@@ -55,6 +57,10 @@ test("saveProfile and withdrawConsent log immutable events and storage withdrawa
   db.doc = (path) => ({
     path,
     get: async () => makeSnap(path),
+    create: async (val) => {
+      if (store.has(path)) throw Error("already exists");
+      store.set(path, structuredClone(val));
+    },
     collection: (sub) => db.collection(`${path}/${sub}`),
   });
   db.collection = (col) => ({
@@ -104,14 +110,42 @@ test("saveProfile and withdrawConsent log immutable events and storage withdrawa
       diet: "Vegetarian",
       allergies: "",
       history: "",
-      practitionerId: "prac-1",
+      practitionerId: "",
       consent: true,
       medGemmaConsent: true,
       bedrockConsent: false,
     },
   });
 
-  // Unrelated saveProfile emits no duplicate consent entries.
+  // Unilateral practitioner linking via saveProfile is rejected; must use an invite code.
+  await assert.rejects(
+    saveProfile.run({
+      auth: { uid: "u1" },
+      data: {
+        name: "Test",
+        age: 30,
+        diet: "Vegetarian",
+        allergies: "",
+        history: "",
+        practitionerId: "prac-1",
+        consent: true,
+        medGemmaConsent: true,
+        bedrockConsent: false,
+      },
+    }),
+    (e) => e.code === "permission-denied",
+  );
+
+  const inv = await createPatientInvite.run({
+    auth: { uid: "prac-1", token: { practitioner: true } },
+    data: {},
+  });
+  await acceptPatientInvite.run({
+    auth: { uid: "u1" },
+    data: { code: inv.code },
+  });
+
+  // Unrelated saveProfile emits no duplicate consent entries while preserving practitionerId.
   await saveProfile.run({
     auth: { uid: "u1" },
     data: {
@@ -135,8 +169,8 @@ test("saveProfile and withdrawConsent log immutable events and storage withdrawa
     granted.map((e) => [e.purpose, e.action]),
     [
       ["storage", "granted"],
-      ["practitioner_sharing", "granted"],
       ["medgemma", "granted"],
+      ["practitioner_sharing", "granted"],
     ],
   );
   for (const e of granted) {

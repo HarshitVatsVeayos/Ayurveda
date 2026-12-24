@@ -14,6 +14,7 @@ import {
   requireActiveClinicForPractitioner,
   requireActiveClinicForPractitionerTx,
 } from "./clinic";
+import { createInviteHandlers } from "./invites";
 import { assessBpi, isBpi, questionsFor } from "../../shared/bpi";
 import { askMedGemma } from "./grounding";
 import { library } from "../../shared/library";
@@ -145,6 +146,15 @@ export const saveProfile = onCall(options, async (r) => {
       throw new HttpsError(
         "failed-precondition",
         "Save your profile and consent first.",
+      );
+    // Reject unilateral linking via saveProfile: patients must accept a practitioner invite
+    // code (acceptPatientInvite) to set or switch practitionerId, while clearing ("") remains allowed.
+    const prevPractitionerId =
+      typeof prev?.practitionerId === "string" ? prev.practitionerId : "";
+    if (p.practitionerId && p.practitionerId !== prevPractitionerId)
+      throw new HttpsError(
+        "permission-denied",
+        "Use a practitioner invite code to share your records.",
       );
     const transitions = consentTransitions(prev, p);
     tx.set(
@@ -356,7 +366,7 @@ export const askAssistant = onCall(
     // to a clinic with an active paid plan checked on the server, plus their own consent.
     role(r, "practitioner");
     const id = uid(r);
-    await requireActiveClinicForPractitioner(db, id);
+    const { clinicId } = await requireActiveClinicForPractitioner(db, id);
     const p = await profile(id);
     if (
       // Require both persisted consent and an explicit provider choice in cloud mode.
@@ -430,7 +440,9 @@ export const askAssistant = onCall(
       if (localInference) return await askMedGemma(message, context);
       // Other callables never need to load the AWS SDK.
       const { askBedrock, reserveInference } = await import("./bedrock");
-      return await askBedrock(message, context, () => reserveInference(db, id));
+      return await askBedrock(message, context, () =>
+        reserveInference(db, id, clinicId),
+      );
     } catch {
       // Keep the retrieved passages accessible on cold-start failures.
       // Never retry with a different provider or expose upstream error text.
@@ -635,3 +647,10 @@ export const {
   manageClinicMember,
   razorpayWebhook,
 } = createClinicHandlers({ options, uid, parse, limit });
+
+// Patient-Practitioner invite endpoints (Option A active; Option B documented in invites.ts).
+export const {
+  createPatientInvite,
+  acceptPatientInvite,
+  revokePatientInvite,
+} = createInviteHandlers({ options, uid, role, parse, limit });

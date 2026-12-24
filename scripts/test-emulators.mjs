@@ -78,10 +78,15 @@ try {
     name: "QA",
     age: 32,
     consent: true,
-    practitionerId: reviewer.user.uid,
+    practitionerId: "",
   };
   await owner.call("saveProfile", profile);
   assert.deepEqual((await getDoc(doc(owner.db, path))).data().profile, profile);
+  // Direct unilateral practitionerId assignment must be rejected; sharing requires an invite code.
+  await assert.rejects(
+    owner.call("saveProfile", { ...profile, practitionerId: reviewer.user.uid }),
+    { code: "functions/permission-denied" },
+  );
   await assert.rejects(getDoc(doc(reviewer.db, path)), {
     code: "permission-denied",
   });
@@ -125,13 +130,13 @@ try {
   const day = new Date().toISOString().slice(0, 10);
   assert.equal(await reserveInference(backend, id), false);
   await owner.call("saveProfile", { ...profile, bedrockConsent: true });
-  await daily.set({ day, count: 99 });
+  await daily.set({ day, count: 499 });
   const attempts = await Promise.all([
     reserveInference(backend, id),
     reserveInference(backend, id),
   ]);
   assert.equal(attempts.filter(Boolean).length, 1);
-  assert.equal((await daily.get()).data().count, 100);
+  assert.equal((await daily.get()).data().count, 500);
   assert.equal(
     (await backend.doc(path + "/limits/bedrock").get()).data().count,
     1,
@@ -246,6 +251,12 @@ try {
     admin: true,
   });
   await reviewer.user.getIdToken(true);
+  const firstInvite = await reviewer.call("createPatientInvite");
+  await assert.rejects(getDoc(doc(owner.db, "patientInvites/" + firstInvite.code)), {
+    code: "permission-denied",
+  });
+  await owner.call("acceptPatientInvite", { code: firstInvite.code });
+  const linkedProfile = { ...profile, practitionerId: reviewer.user.uid };
   const patients = await reviewer.call("listPatients");
   assert.equal(patients.length, 1);
   assert.equal(patients[0].assessments[0].id, a.id);
@@ -275,7 +286,7 @@ try {
     { code: "functions/invalid-argument" },
   );
   await owner.call("saveProfile", {
-    ...profile,
+    ...linkedProfile,
     allergies: "example",
     menu: { Tuesday: "old profile" },
   });
@@ -287,7 +298,7 @@ try {
     owner.call("saveMenu", { menu: firstMenu, original: firstMenu }),
     { code: "functions/failed-precondition" },
   );
-  await owner.call("saveProfile", profile);
+  await owner.call("saveProfile", linkedProfile);
   await reviewer.call("reviewAssessment", {
     ...review,
     dietPlan: "Review meals together",
@@ -329,10 +340,11 @@ try {
     }),
     { code: "permission-denied" },
   );
-  // Re-link practitioner, withdraw storage consent, verify immediate practitioner & AI block, while export still succeeds.
+  // Re-link practitioner via invite, withdraw storage consent, verify immediate practitioner & AI block, while export still succeeds.
+  const relinkInvite = await reviewer.call("createPatientInvite");
+  await owner.call("acceptPatientInvite", { code: relinkInvite.code });
   await owner.call("saveProfile", {
-    ...profile,
-    practitionerId: reviewer.user.uid,
+    ...linkedProfile,
     medGemmaConsent: true,
   });
   assert.equal((await reviewer.call("listPatients")).length, 1);
@@ -495,7 +507,6 @@ try {
     age: 31,
     consent: true,
     medGemmaConsent: true,
-    practitionerId: pracA.user.uid,
   });
   await patientB.call("saveProfile", {
     ...emptyProfile,
@@ -503,8 +514,18 @@ try {
     age: 34,
     consent: true,
     medGemmaConsent: true,
-    practitionerId: pracB.user.uid,
   });
+  // Unilateral practitioner linking via saveProfile is rejected.
+  await assert.rejects(
+    patientA.call("saveProfile", {
+      ...emptyProfile,
+      name: "Patient A",
+      age: 31,
+      consent: true,
+      practitionerId: pracA.user.uid,
+    }),
+    { code: "functions/permission-denied" },
+  );
   const assessA = await patientA.call("submitAssessment", answers);
   const assessB = await patientB.call("submitAssessment", answers);
 
@@ -522,8 +543,11 @@ try {
     consent: true,
     medGemmaConsent: true,
   });
-  // Unpaid clinic is blocked for practitioners; patients get permission-denied.
+  // Unpaid clinic is blocked for practitioners (including invites); patients get permission-denied.
   await assert.rejects(pracA.call("listPatients"), {
+    code: "functions/failed-precondition",
+  });
+  await assert.rejects(pracA.call("createPatientInvite"), {
     code: "functions/failed-precondition",
   });
   await assert.rejects(
@@ -631,7 +655,7 @@ try {
     { code: "functions/permission-denied" },
   );
 
-  // Activate both clinics and verify strict cross-clinic patient isolation.
+  // Activate both clinics, invite each patient via single-use code, and verify cross-clinic isolation.
   const futureExpiry = new Date(Date.now() + 365 * 86400000).toISOString();
   await backend.doc("clinics/" + clinicA.clinicId).update({
     planStatus: "active",
@@ -641,6 +665,10 @@ try {
     planStatus: "active",
     validUntil: futureExpiry,
   });
+  const invA = await pracA.call("createPatientInvite");
+  const invB = await pracB.call("createPatientInvite");
+  await patientA.call("acceptPatientInvite", { code: invA.code });
+  await patientB.call("acceptPatientInvite", { code: invB.code });
   const listA = await pracA.call("listPatients");
   const listB = await pracB.call("listPatients");
   assert.deepEqual(

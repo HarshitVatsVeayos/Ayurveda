@@ -57,15 +57,36 @@ function client() {
   }));
 }
 
+function positiveCap(name: string, fallback: number) {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+// Budget defaults for the clinic plan on Gemma 3 12B (ap-south-1):
+// 25 calls/practitioner/day, 100 calls/clinic/day, and 500 calls/project/day.
+// Override via environment variables without redeploying code.
+export function bedrockDailyCaps() {
+  return {
+    user: positiveCap("BEDROCK_USER_DAILY_CAP", 25),
+    clinic: positiveCap("BEDROCK_CLINIC_DAILY_CAP", 100),
+    project: positiveCap("BEDROCK_PROJECT_DAILY_CAP", 500),
+  };
+}
+
 // Reserve before invoking. An ambiguous timeout may still be billed.
-// Both counters and the consent check run in a single Firestore transaction.
+// Practitioner, clinic, project counters and the consent check run in one Firestore transaction.
 export async function reserveInference(
   db: FirebaseFirestore.Firestore,
   uid: string,
+  clinicId?: string,
 ) {
   const day = new Date().toISOString().slice(0, 10);
+  const daily = bedrockDailyCaps();
   const refs = [
     db.doc("users/" + uid + "/limits/bedrock"),
+    ...(clinicId ? [db.doc("clinics/" + clinicId + "/limits/bedrock")] : []),
     db.doc("inferenceLimits/bedrock"),
   ];
   return db.runTransaction(async (tx) => {
@@ -77,9 +98,13 @@ export async function reserveInference(
       const data = d.data();
       return data?.day === day ? data.count : 0;
     });
-    // Counter order follows the two document references above. Reject corrupt or
-    // exhausted counters before updating either one.
-    const caps = [10, 100];
+    // Counter order follows the document references above. Reject corrupt or
+    // exhausted counters before updating any counter.
+    const caps = [
+      daily.user,
+      ...(clinicId ? [daily.clinic] : []),
+      daily.project,
+    ];
     if (
       counts.some((n, i) => !Number.isSafeInteger(n) || n < 0 || n >= caps[i])
     )

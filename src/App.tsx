@@ -356,7 +356,14 @@ export default function App() {
       }[]
     >([]),
     [message, setMessage] = useState(""),
-    [patients, setPatients] = useState<Patient[]>([]);
+    [patients, setPatients] = useState<Patient[]>([]),
+    [inviteCodeInput, setInviteCodeInput] = useState(
+      () => new URLSearchParams(window.location.search).get("invite") ?? "",
+    ),
+    [activeInvite, setActiveInvite] = useState<{
+      code: string;
+      expiresAt: string;
+    } | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [legacy, setLegacy] = useState(false);
   const [useAssistant, setUseAssistant] = useState(false);
@@ -416,6 +423,7 @@ export default function App() {
       setMessages([]);
       setRoles([]);
       setPatients([]);
+      setActiveInvite(null);
       if (!u) setPage("Overview");
       if (u) {
         try {
@@ -1708,9 +1716,9 @@ export default function App() {
                       diet: String(f.get("diet")) as Profile["diet"],
                       allergies: String(f.get("allergies")),
                       history: String(f.get("history")),
-                      practitionerId: String(
-                        f.get("practitionerId") || "",
-                      ).trim(),
+                      // Practitioner links are established only via acceptPatientInvite; profile
+                      // saves preserve the current link (or server clears it when consent is off).
+                      practitionerId: profile.practitionerId,
                       consent: f.get("consent") === "on",
                       medGemmaConsent: localWorkspace && f.has(consentField),
                       bedrockConsent: !localWorkspace && f.has(consentField),
@@ -1809,21 +1817,9 @@ export default function App() {
                       placeholder="Optional"
                     />
                   </label>
-                  {configured && (
-                    <label className="field">
-                      Practitioner user ID
-                      <input
-                        name="practitionerId"
-                        maxLength={128}
-                        defaultValue={profile.practitionerId}
-                        placeholder="Optional · ask your practitioner"
-                      />
-                      <small>
-                        Allows that verified practitioner to read your profile
-                        and assessments. Clear this field to revoke access.
-                      </small>
-                    </label>
-                  )}
+                  {/* Option A active: practitioner links are added via the invite card on the right.
+                      Option B (commented alternative): render a "Request practitioner access" input
+                      here that creates a pending request for doctor approval instead of an invite code. */}
                   <label className="checkbox">
                     <input
                       name="consent"
@@ -1920,6 +1916,85 @@ export default function App() {
                     )}
                   </div>
                 </section>
+                {/* Separate from the Profile form so users can accept a practitioner invite
+                    or withdraw sharing without overwriting other profile fields. */}
+                {configured && user && (
+                  <section className="card spaced">
+                    <h3>Practitioner invite</h3>
+                    {profile.practitionerId ? (
+                      <>
+                        <p>
+                          Linked practitioner:{" "}
+                          <span className="uid">{profile.practitionerId}</span>
+                        </p>
+                        <button
+                          type="button"
+                          className="danger-button"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(async () => {
+                              await call("withdrawConsent", {
+                                purpose:
+                                  "practitioner_sharing" satisfies ConsentPurpose,
+                              });
+                              setNotice("Practitioner sharing withdrawn.");
+                            })
+                          }
+                        >
+                          Disconnect practitioner
+                        </button>
+                      </>
+                    ) : (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const code = inviteCodeInput.trim();
+                          if (!code) return;
+                          void run(async () => {
+                            if (!profile.consent)
+                              throw new Error(
+                                "Save your profile and consent first.",
+                              );
+                            const res = await call<{
+                              ok: boolean;
+                              practitionerId: string;
+                            }>("acceptPatientInvite", { code });
+                            setProfile((current) => ({
+                              ...current,
+                              practitionerId: res.practitionerId,
+                            }));
+                            setInviteCodeInput("");
+                            setNotice("Practitioner sharing enabled.");
+                          });
+                        }}
+                      >
+                        <p>
+                          Enter the single-use invite code from your practitioner
+                          to share your profile and assessments.
+                        </p>
+                        <label className="field">
+                          Invite code
+                          <input
+                            name="inviteCode"
+                            required
+                            maxLength={32}
+                            disabled={busy}
+                            value={inviteCodeInput}
+                            onChange={(e) => setInviteCodeInput(e.target.value)}
+                            placeholder="e.g. ABCD2345EF"
+                          />
+                        </label>
+                        <Button
+                          type="submit"
+                          disabled={busy || !inviteCodeInput.trim()}
+                        >
+                          Accept invite
+                          <Check size={16} />
+                        </Button>
+                      </form>
+                    )}
+                  </section>
+                )}
                 {/* Separate from the Profile form so users can withdraw any DPDPA purpose
                     in one click without overwriting other profile settings or re-granting consent. */}
                 <section className="card spaced">
@@ -2154,19 +2229,71 @@ export default function App() {
               </div>
             </div>
           )}
-          {/* The server checks practitioner claims and the patient's sharing choice. */}
+          {/* The server checks practitioner claims, active clinic plan, and accepted invites. */}
           {page === "Practitioner" && (
             <>
               <div className="alert">
-                Only patients who entered your user ID appear here. Reviews are
-                audited; corrections do not overwrite original model outputs.
+                Only patients who accepted an invite from you and kept storage
+                consent active appear here. Reviews are audited; corrections do
+                not overwrite original model outputs.
               </div>
+              <section className="card spaced">
+                <h3>Invite a patient</h3>
+                <p>
+                  Generate a single-use invite code (valid for 7 days) so a
+                  patient can link their profile and consent to share records.
+                </p>
+                <div className="stack">
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        const invite = await call<{
+                          code: string;
+                          expiresAt: string;
+                        }>("createPatientInvite");
+                        setActiveInvite(invite);
+                        setNotice("Patient invite code generated.");
+                      })
+                    }
+                  >
+                    Generate invite code
+                    <Plus size={16} />
+                  </Button>
+                  {activeInvite && (
+                    <div className="clinic-row">
+                      <div>
+                        <strong className="uid">{activeInvite.code}</strong>
+                        <small>
+                          Expires {date(activeInvite.expiresAt)} · Link:{" "}
+                          {window.location.origin}/?invite={activeInvite.code}
+                        </small>
+                      </div>
+                      <button
+                        type="button"
+                        className="danger-button"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            await call("revokePatientInvite", {
+                              code: activeInvite.code,
+                            });
+                            setActiveInvite(null);
+                            setNotice("Invite code revoked.");
+                          })
+                        }
+                      >
+                        Revoke invite
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </section>
               {!patients.length && (
                 <section className="card empty">
                   <h3>No shared patients yet.</h3>
                   <p>
-                    Ask a patient to enter your user ID in their profile:{" "}
-                    {user?.uid}
+                    Generate an invite code above and share it with your patient.
                   </p>
                 </section>
               )}

@@ -63,11 +63,20 @@ test("keyless patient assessment, sharing, review, weekly menu and revocation", 
   await account(page, "patient@example.test", crypto.randomUUID());
   await page.getByLabel("Name", { exact: true }).fill("Local participant");
   await page.getByLabel("Age", { exact: true }).fill("30");
-  await page.locator("[name=practitionerId]").fill(id);
   await page.locator("[name=consent]").check();
   await button(page, "Save profile").click();
   await expect(page.getByText("Profile saved.")).toBeVisible();
-  await button(page, "New assessment").click();
+  await button(practitioner, "Practitioner").click();
+  await button(practitioner, "Generate invite code").click();
+  await expect(
+    practitioner.getByText("Patient invite code generated."),
+  ).toBeVisible();
+  const inviteCode = await practitioner.locator(".clinic-row .uid").innerText();
+  await button(page, "Profile & settings").click();
+  await page.locator("[name=inviteCode]").fill(inviteCode);
+  await button(page, "Accept invite").click();
+  await expect(page.getByText("Practitioner sharing enabled.")).toBeVisible();
+  await button(page, "My assessment").click();
   let i = 0;
   for (let step = 0; step < 5; step++) {
     for (const group of await page.getByRole("group").all())
@@ -133,9 +142,10 @@ test("keyless patient assessment, sharing, review, weekly menu and revocation", 
   await button(page, "Panchakarma").click();
   await expect(page.getByText("Consultation pending")).toBeVisible();
   await button(page, "Profile & settings").click();
-  await page.locator("[name=practitionerId]").clear();
-  await button(page, "Save profile").click();
-  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await button(page, "Disconnect practitioner").click();
+  await expect(
+    page.getByText("Practitioner sharing withdrawn."),
+  ).toBeVisible();
   await button(practitioner, "Practitioner").click();
   await expect(practitioner.getByText("No shared patients yet.")).toBeVisible();
   await button(practitioner, "Knowledge admin").click();

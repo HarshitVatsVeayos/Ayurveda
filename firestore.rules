@@ -20,10 +20,12 @@ service cloud.firestore {
    }
   }
   // Server-only clinic SaaS records: clients cannot read or tamper with clinics/{clinicId}
-  // (planStatus, validUntil), members/{uid} (clinic roles), or payments/{orderId} (orders).
+  // (planStatus, validUntil), members/{uid} (clinic roles), payments/{orderId} (orders),
+  // or patientInvites/{code} (and Option B patientRequests/{id} if enabled).
   match /clinics/{id} { allow read, write: if false; }
   match /members/{uid} { allow read, write: if false; }
   match /payments/{orderId} { allow read, write: if false; }
+  match /patientInvites/{code} { allow read, write: if false; }
   // Keep project quotas, knowledge drafts and other server collections private.
   match /{document=**} { allow read, write: if false; }
  }
